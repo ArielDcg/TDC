@@ -1,12 +1,12 @@
 
 x0 = 0;      y0 = 0;      %Puntos 
-x1 = 5000;   y1 = deg2rad(q2d_0);      
+x1 = 0.5;   y1 = pi/6;      
 
   xd0 = 0;    dy0 = 0;    
-xd1 = 5000;    dy1 = 0;    
+xd1 = 0.5;    dy1 = 0;    
 
   xdd0 = 0;  ddy0 = 0;
-xdd1 = 5000;  ddy1 = 0;  
+xdd1 = 0.5;  ddy1 = 0;  
 
 
 A_Sys = [      x0^5,      x0^4,      x0^3,   x0^2, x0,  1;      %%Sistema 6x6
