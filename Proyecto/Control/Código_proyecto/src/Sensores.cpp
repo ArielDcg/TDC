@@ -43,7 +43,7 @@ void Sensors_Setup()
         while (1)
             delay(1000);
     }
-    Serial.println("BMI160 gyro: 3200 Hz, rango +/-125 grados/s");
+    Serial.println("BMI160 gyro: 3200 Hz, rango +/-1000 grados/s");
     Serial.println();
     last_sample_bmi = millis();
 }
@@ -93,7 +93,7 @@ bool configureBMI160Gyro()
     const uint8_t gyroConfig =
         (configRange[0] & 0xF0) | BMI160_GYRO_ODR_3200HZ;
     const uint8_t gyroRange =
-        (configRange[1] & 0xF8) | BMI160_GYRO_RANGE_250_DPS;
+        (configRange[1] & 0xF8) | BMI160_GYRO_RANGE_1000_DPS;
     if (!writeBMI160Register(BMI160_GYRO_CONFIG_REG, gyroConfig) ||
         !writeBMI160Register(BMI160_GYRO_RANGE_REG, gyroRange) ||
         !readBMI160Registers(BMI160_GYRO_CONFIG_REG, configRange, sizeof(configRange)))
@@ -102,5 +102,37 @@ bool configureBMI160Gyro()
     }
 
     return (configRange[0] & 0x0F) == BMI160_GYRO_ODR_3200HZ &&
-           (configRange[1] & 0x07) == BMI160_GYRO_RANGE_250_DPS;
+           (configRange[1] & 0x07) == BMI160_GYRO_RANGE_1000_DPS;
+}
+
+void sendTeleplotTelemetry(double refRad, double angleRad, double errorRad, double uSat, double uRaw)
+{
+    static unsigned long last_teleplot_time = 0;
+    const unsigned long now = millis();
+    if (now - last_teleplot_time < TELEPLOT_INTERVAL_MS)
+    {
+        return;
+    }
+    last_teleplot_time = now;
+
+    uint8_t gyroData[6];
+    if (readBMI160Registers(BMI160_GYRO_DATA_REG, gyroData, sizeof(gyroData)))
+    {
+        const uint16_t rawGyroZ =
+            static_cast<uint16_t>(gyroData[4]) |
+            (static_cast<uint16_t>(gyroData[5]) << 8);
+        const int16_t gyroZ = static_cast<int16_t>(rawGyroZ);
+        Serial.printf(">V_ang[deg/s]:%.2f\r\n", gyroZ * GYRO_DEG_PER_COUNT);
+    }
+    else
+    {
+        Serial.println(">Error:lectura gyro BMI160");
+    }
+    last_sample_bmi = now;
+
+    Serial.printf(">Referencia[°]:%.2f\r\n", refRad / ANG_TO_DEG);
+    Serial.printf(">Angulo[°]:%.2f\r\n", angleRad / ANG_TO_DEG);
+    Serial.printf(">Error[°]:%.2f\r\n", errorRad / ANG_TO_DEG);
+    Serial.printf(">Control[PWM]:%.2f\r\n", uSat);
+    Serial.printf(">Control_no_sat[PWM]:%.2f\r\n", uRaw);
 }

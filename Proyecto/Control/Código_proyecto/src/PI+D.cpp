@@ -1,5 +1,102 @@
 #include "PI+D.h"
+#include "Motor.h"
+#include "Sensores.h"
+#include "Serial_reader.h"
+
+namespace
+{
+    // PI+D Opcion 1: C1(s) = 40(s+3.75)/s ; C2(s) = 800 s/(s+80)  (N = 80)
+    // double Kp = 40.0;
+    // double Ki = 150.0;
+    // double Kd = 10.0;
+    // double N = 80.0;
+
+    // PI+D Equilibrado-172: C1(s) = 100(s+1.4)/s ; C2(s) = 1400 s/(s+100)
+    double Kp = 100.0;
+    double Ki = 140.0;
+    double Kd = 14.0;
+    double N = 100.0;
+
+    double Integral = 0.0;
+    double Derivada = 0.0;
+    double Proporcional = 0.0;
+    double Ts = 5.0;
+    double angle = 0.0;
+    double reference = 0.0;
+    double error = 0.0;
+    double lastError = 0.0;
+    double lastAngle = 0.0;  // PI+D: la derivada actua sobre la medicion
+    double u = 0.0;
+    double lastu = 0.0;
+    double last_Derivada = 0.0;
+    unsigned long last_Samble_time = 0;
+
+    double derivativo(double measurement, double lastMeasurement, double TsSec, double N_val, double Kd_val, double &lastDeriv)
+    {
+        Derivada = (Kd_val * N_val / (1.0 + N_val * TsSec)) * (measurement - lastMeasurement) +
+                   (1.0 / (1.0 + N_val * TsSec)) * lastDeriv;
+        lastDeriv = Derivada;
+        return Derivada;
+    }
+}
+
+void PI_D::Reset()
+{
+    Integral = 0.0;
+    Derivada = 0.0;
+    last_Derivada = 0.0;
+    lastError = 0.0;
+    lastAngle = readAngle();
+    u = 0.0;
+    lastu = 0.0;
+    last_Samble_time = millis();
+}
 
 void PI_D::Run()
 {
+    const unsigned long now = millis();
+    if (now - last_Samble_time >= static_cast<unsigned long>(Ts))
+    {
+        last_Samble_time = now;
+
+        angle = readAngle();
+        reference = trajectory_update(Ts / 1000.0, angle / ANG_TO_DEG);
+        error = reference - angle;
+
+        // PI+D: C2 deriva la medicion (angle), no el error
+        Derivada = derivativo(angle, lastAngle, Ts / 1000.0, N, Kd, last_Derivada);
+
+        Proporcional = Kp * error;
+
+        // Anti-windup por clamping condicional: congela Integral si u satura en el mismo sentido del error
+        const double nextIntegral = Integral + Ki * error * (Ts / 1000.0);
+        const double u_try = Proporcional + nextIntegral - Derivada;
+        if (!((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0)))
+        {
+            Integral = nextIntegral;
+        }
+
+        u = Proporcional + Integral - Derivada;  // u = uC1 - uC2
+        lastu = u;
+
+        if (u > 100.0)
+        {
+            u = 100.0;
+        }
+        if (u < 0.0)
+        {
+            u = 0.0;
+        }
+
+        // Aplicar PWM de inmediato antes de leer BMI160 o imprimir por Serial
+        setMotorPWM(percentToPWM(u));
+
+        lastError = error;
+        lastAngle = angle;
+
+        if (serial_reader_get_state().teleplotEnabled)
+        {
+            sendTeleplotTelemetry(reference, angle, error, u, lastu);
+        }
+    }
 }

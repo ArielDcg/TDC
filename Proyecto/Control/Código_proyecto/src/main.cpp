@@ -1,43 +1,91 @@
 #include "headers.h"
 #include "Serial_reader.h"
 
+namespace
+{
+  PID pidController;
+  PI_D pi_dController;
+  Hinf hinfController;
+}
+
 void setup()
 {
   serial_reader_begin(Serial, 115200);
   motor_begin();
   Sensors_Setup();
+  trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
+  serial_reader_print_menu();
 }
 
 void loop()
 {
-  const int valorSerial = serial_reader_get_value();
-  int lastSerial = 0;
+  serial_reader_process_events();
 
-  if (valorSerial != lastSerial) {
-    Serial.print("Valor recibido: ");
-    Serial.println(valorSerial);
-    lastSerial = valorSerial;
-    stopMotor(); 
-    delay(1000);
+  const SystemCommandState st = serial_reader_get_state();
+  static int lastController = 0;
+  static TrajectoryMode lastTrajMode = st.trajMode;
+
+  if (st.trajMode != lastTrajMode)
+  {
+    if (st.trajMode == TRAJ_RAMP)
+    {
+      trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
+    }
+    lastTrajMode = st.trajMode;
   }
-  
-  if (valorSerial == 1) {
-    PID pidController;
+
+  if (st.controllerId != lastController)
+  {
+    if (st.controllerId == 0)
+    {
+      stopMotor();
+      hinfController.Reset();
+    }
+    else if (st.controllerId == 1)
+    {
+      if (lastController == 0)
+      {
+        trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
+      }
+      pidController.Reset();
+    }
+    else if (st.controllerId == 2)
+    {
+      if (lastController == 0)
+      {
+        trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
+      }
+      pi_dController.Reset();
+    }
+    else if (st.controllerId == 3 || st.controllerId == 5)
+    {
+      if (lastController == 0)
+      {
+        trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
+      }
+      hinfController.Reset();
+    }
+    lastController = st.controllerId;
+  }
+
+  if (st.controllerId == 1)
+  {
     pidController.Run();
-  } else if (valorSerial == 2) {
-    PI_D pi_dController;
-    pi_dController.Run();
-  } else if (valorSerial == 3) {
-    Hinf hinfController;
-    hinfController.Run();
-  }else if (valorSerial == 4) {
-    MRAC mracController;
-    mracController.Run();
-  }else {
-    
   }
-  
-  
-  
-  
+  else if (st.controllerId == 2)
+  {
+    pi_dController.Run();
+  }
+  else if (st.controllerId == 3)
+  {
+    hinfController.Run(true);
+  }
+  else if (st.controllerId == 5)
+  {
+    hinfController.Run(false);
+  }
+  else
+  {
+    stopMotor();
+  }
 }

@@ -3,5 +3,6 @@
 class Hinf
 {
 public:
-    void Run();
+    void Run(bool motorHabilitado = true);
+    void Reset();
 };

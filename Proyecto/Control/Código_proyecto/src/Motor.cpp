@@ -3,7 +3,12 @@ void motor_begin()
 {
   pinMode(IN1, OUTPUT);
   pinMode(IN2, OUTPUT);
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  analogWriteFrequency(IN1, PWM_FREQUENCY);
+  analogWriteFrequency(IN2, PWM_FREQUENCY);
+#else
   analogWriteFrequency(PWM_FREQUENCY);
+#endif
   stopMotor();
 }
 

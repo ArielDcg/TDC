@@ -13,7 +13,8 @@ constexpr uint8_t BMI160_GYRO_CONFIG_REG = 0x42;
 constexpr uint8_t BMI160_GYRO_RANGE_REG = 0x43;
 constexpr uint8_t BMI160_GYRO_DATA_REG = 0x0C;
 constexpr uint32_t GYRO_SAMPLE_INTERVAL_MS = 5;
-constexpr double GYRO_DEG_PER_COUNT = 1.0 / 131.0;
+constexpr unsigned long TELEPLOT_INTERVAL_MS = 30;
+constexpr double GYRO_DEG_PER_COUNT = 1.0 / 32.8;
 constexpr double ANG_TO_DEG = 3.14159 / 180.0;
 constexpr float ANGLE_OFFSET = (173.16 + 9.65) * ANG_TO_DEG;
 
@@ -24,3 +25,4 @@ float readAngle();
 bool readBMI160Registers(uint8_t reg, uint8_t *data, size_t length);
 bool writeBMI160Register(uint8_t reg, uint8_t value);
 bool configureBMI160Gyro();
+void sendTeleplotTelemetry(double refRad, double angleRad, double errorRad, double uSat, double uRaw);
