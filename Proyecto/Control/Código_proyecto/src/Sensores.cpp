@@ -1,9 +1,27 @@
 #include "Sensores.h"
+#include <math.h>
 
 namespace
 {
     DFRobot_BMI160 bmi160;
     AS5600 as5600;
+    constexpr double GYRO_DEG2RAD = 3.14159265358979323846 / 180.0;
+    double gyroBiasDegPerSec = 0.0;
+
+    bool readRawGyroSignedDegPerSec(double &omegaDegPerSec)
+    {
+        uint8_t gyroData[6];
+        if (!readBMI160Registers(BMI160_GYRO_DATA_REG, gyroData, sizeof(gyroData)))
+        {
+            return false;
+        }
+        const uint16_t rawGyroZ =
+            static_cast<uint16_t>(gyroData[4]) |
+            (static_cast<uint16_t>(gyroData[5]) << 8);
+        const int16_t gyroZ = static_cast<int16_t>(rawGyroZ);
+        omegaDegPerSec = GYRO_SIGN * static_cast<double>(gyroZ) * GYRO_DEG_PER_COUNT;
+        return true;
+    }
 }
 
 uint32_t last_sample_bmi = 0;
@@ -43,7 +61,8 @@ void Sensors_Setup()
         while (1)
             delay(1000);
     }
-    Serial.println("BMI160 gyro: 3200 Hz, rango +/-1000 grados/s");
+    Serial.println("BMI160 gyro: 200 Hz, filtro OSR4 (~18.4 Hz), rango +/-1000 grados/s");
+    calibrateGyroBias();
     Serial.println();
     last_sample_bmi = millis();
 }
@@ -90,10 +109,14 @@ bool configureBMI160Gyro()
         return false;
     }
 
-    const uint8_t gyroConfig =
-        (configRange[0] & 0xF0) | BMI160_GYRO_ODR_3200HZ;
-    const uint8_t gyroRange =
-        (configRange[1] & 0xF8) | BMI160_GYRO_RANGE_1000_DPS;
+    // ODR = 200 Hz (coincide con Ts = 5 ms) + filtro interno OSR4 (-3 dB ~ 18.4 Hz)
+    const uint8_t gyroConfig = static_cast<uint8_t>(
+        (configRange[0] & ~(BMI160_GYRO_BW_MASK | BMI160_GYRO_ODR_MASK)) |
+        (BMI160_GYRO_BW_OSR4_MODE << 4) |
+        BMI160_GYRO_ODR_200HZ);
+    const uint8_t gyroRange = static_cast<uint8_t>(
+        (configRange[1] & ~BMI160_GYRO_RANGE_MSK) |
+        BMI160_GYRO_RANGE_1000_DPS);
     if (!writeBMI160Register(BMI160_GYRO_CONFIG_REG, gyroConfig) ||
         !writeBMI160Register(BMI160_GYRO_RANGE_REG, gyroRange) ||
         !readBMI160Registers(BMI160_GYRO_CONFIG_REG, configRange, sizeof(configRange)))
@@ -101,8 +124,74 @@ bool configureBMI160Gyro()
         return false;
     }
 
-    return (configRange[0] & 0x0F) == BMI160_GYRO_ODR_3200HZ &&
-           (configRange[1] & 0x07) == BMI160_GYRO_RANGE_1000_DPS;
+    return (configRange[0] & BMI160_GYRO_ODR_MASK) == BMI160_GYRO_ODR_200HZ &&
+           ((configRange[0] & BMI160_GYRO_BW_MASK) >> 4) == BMI160_GYRO_BW_OSR4_MODE &&
+           (configRange[1] & BMI160_GYRO_RANGE_MSK) == BMI160_GYRO_RANGE_1000_DPS;
+}
+
+void calibrateGyroBias()
+{
+    delay(60);  // Tiempo de asentamiento del filtro OSR4 a 200 Hz
+    constexpr int SAMPLES = 50;
+    double sum = 0.0;
+    double minVal = 1e9;
+    double maxVal = -1e9;
+    int valid = 0;
+
+    for (int i = 0; i < SAMPLES; ++i)
+    {
+        double v = 0.0;
+        if (readRawGyroSignedDegPerSec(v))
+        {
+            sum += v;
+            if (v < minVal) minVal = v;
+            if (v > maxVal) maxVal = v;
+            ++valid;
+        }
+        delay(5);
+    }
+
+    if (valid >= 40)
+    {
+        const double mean = sum / static_cast<double>(valid);
+        const double span = maxVal - minVal;
+        if (span < 5.0 && fabs(mean) < 15.0)
+        {
+            gyroBiasDegPerSec = mean;
+            Serial.printf("BMI160 bias calibrado: %.3f deg/s (span=%.2f)\r\n", gyroBiasDegPerSec, span);
+            return;
+        }
+    }
+
+    gyroBiasDegPerSec = 0.0;
+    Serial.println("BMI160 bias no calibrado (brazo en movimiento o lectura invalida), bias=0");
+}
+
+double getGyroBiasDegPerSec()
+{
+    return gyroBiasDegPerSec;
+}
+
+bool readGyroDegPerSec(double &omegaDegPerSec)
+{
+    double rawDeg = 0.0;
+    if (!readRawGyroSignedDegPerSec(rawDeg))
+    {
+        return false;
+    }
+    omegaDegPerSec = rawDeg - gyroBiasDegPerSec;
+    return true;
+}
+
+bool readGyroRadPerSec(double &omegaRadPerSec)
+{
+    double omegaDeg = 0.0;
+    if (!readGyroDegPerSec(omegaDeg))
+    {
+        return false;
+    }
+    omegaRadPerSec = omegaDeg * GYRO_DEG2RAD;
+    return true;
 }
 
 void sendTeleplotTelemetry(double refRad, double angleRad, double errorRad, double uSat, double uRaw)
@@ -115,14 +204,10 @@ void sendTeleplotTelemetry(double refRad, double angleRad, double errorRad, doub
     }
     last_teleplot_time = now;
 
-    uint8_t gyroData[6];
-    if (readBMI160Registers(BMI160_GYRO_DATA_REG, gyroData, sizeof(gyroData)))
+    double omegaDeg = 0.0;
+    if (readGyroDegPerSec(omegaDeg))
     {
-        const uint16_t rawGyroZ =
-            static_cast<uint16_t>(gyroData[4]) |
-            (static_cast<uint16_t>(gyroData[5]) << 8);
-        const int16_t gyroZ = static_cast<int16_t>(rawGyroZ);
-        Serial.printf(">V_ang[deg/s]:%.2f\r\n", gyroZ * GYRO_DEG_PER_COUNT);
+        Serial.printf(">V_ang[deg/s]:%.2f\r\n", omegaDeg);
     }
     else
     {

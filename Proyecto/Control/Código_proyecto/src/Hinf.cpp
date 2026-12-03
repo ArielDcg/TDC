@@ -12,14 +12,9 @@ namespace
 constexpr double DEG2RAD = 3.14159265358979323846 / 180.0;
 constexpr double RAD2DEG = 180.0 / 3.14159265358979323846;
 
-// Limites de actuacion y protecciones de seguridad
+// Limites de actuacion
 constexpr double U_MIN = 0.0;
 constexpr double U_MAX = 95.0;          // Tope inicial de seguridad [% PWM]
-constexpr double ANG_MIN_DEG = -25.0;   // Corte por desconexion del AS5600 (-182.8 deg) o tope inferior
-constexpr double ANG_MAX_DEG = 175.0;   // Corte por sobrepaso mecanico
-
-// Signo verificado en los ensayos de friccion (omega = -GyroZ)
-constexpr double GYRO_SIGN = -1.0;
 
 // Compensacion de equilibrio por LUT experimental con filtro de 1er orden
 constexpr double UFF_GAIN = 1.0;
@@ -41,8 +36,6 @@ uint32_t gyroErr = 0;
 int telemCount = 0;
 
 bool initialized = false;
-bool fault = false;
-bool faultPrinted = false;
 bool prevValid = false;
 
 double interpFeedforward(double angDeg)
@@ -89,8 +82,6 @@ void Hinf::Reset()
     telemCount = 0;
 
     initialized = false;
-    fault = false;
-    faultPrinted = false;
     prevValid = false;
 
     stopMotor();
@@ -98,12 +89,6 @@ void Hinf::Reset()
 
 void Hinf::Run(bool motorHabilitado)
 {
-    if (fault)
-    {
-        stopMotor();
-        return;
-    }
-
     if (!initialized)
     {
         const double theta0 = static_cast<double>(readAngle());
@@ -142,33 +127,11 @@ void Hinf::Run(bool motorHabilitado)
 
     const uint32_t t0Us = micros();
 
-    // 1. Medicion de angulo y verificacion de rango seguro
+    // 1. Medicion de angulo
     const double theta = static_cast<double>(readAngle());
     const double thetaDeg = theta * RAD2DEG;
-    if (thetaDeg < ANG_MIN_DEG || thetaDeg > ANG_MAX_DEG)
-    {
-        fault = true;
-        stopMotor();
-        if (!faultPrinted)
-        {
-            Serial.printf(
-                "[!] FALLA Hinf: angulo fuera de rango seguro (%.1f deg). Envia 0 para rearmar.\r\n",
-                thetaDeg);
-            faultPrinted = true;
-        }
-        return;
-    }
 
-    uint8_t gyroData[6];
-    if (readBMI160Registers(BMI160_GYRO_DATA_REG, gyroData, sizeof(gyroData)))
-    {
-        const uint16_t rawGyroZ =
-            static_cast<uint16_t>(gyroData[4]) |
-            (static_cast<uint16_t>(gyroData[5]) << 8);
-        const int16_t gyroZ = static_cast<int16_t>(rawGyroZ);
-        omega = GYRO_SIGN * static_cast<double>(gyroZ) * GYRO_DEG_PER_COUNT * DEG2RAD;
-    }
-    else
+    if (!readGyroRadPerSec(omega))
     {
         ++gyroErr;
     }
@@ -229,7 +192,7 @@ void Hinf::Run(bool motorHabilitado)
         xn[i] = acc;
     }
 
-    if (!sat)
+    if (!sat || !st.antiWindupEnabled)
     {
         for (int i = 0; i < HINF_N; ++i)
         {

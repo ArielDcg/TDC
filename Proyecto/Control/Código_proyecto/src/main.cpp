@@ -1,15 +1,13 @@
-#include "headers.h"
 #include "Serial_reader.h"
+#include "headers.h"
 
-namespace
-{
-  PID pidController;
-  PI_D pi_dController;
-  Hinf hinfController;
-}
+namespace {
+PID pidController;
+PI_D pi_dController;
+Hinf hinfController;
+} // namespace
 
-void setup()
-{
+void setup() {
   serial_reader_begin(Serial, 115200);
   motor_begin();
   Sensors_Setup();
@@ -17,50 +15,36 @@ void setup()
   serial_reader_print_menu();
 }
 
-void loop()
-{
+void loop() {
   serial_reader_process_events();
 
   const SystemCommandState st = serial_reader_get_state();
   static int lastController = 0;
   static TrajectoryMode lastTrajMode = st.trajMode;
 
-  if (st.trajMode != lastTrajMode)
-  {
-    if (st.trajMode == TRAJ_RAMP)
-    {
+  if (st.trajMode != lastTrajMode) {
+    if (st.trajMode == TRAJ_RAMP) {
       trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
     }
     lastTrajMode = st.trajMode;
   }
 
-  if (st.controllerId != lastController)
-  {
-    if (st.controllerId == 0)
-    {
+  if (st.controllerId != lastController) {
+    if (st.controllerId == 0) {
       stopMotor();
       hinfController.Reset();
-    }
-    else if (st.controllerId == 1)
-    {
-      if (lastController == 0)
-      {
+    } else if (st.controllerId == 1) {
+      if (lastController == 0) {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
       pidController.Reset();
-    }
-    else if (st.controllerId == 2)
-    {
-      if (lastController == 0)
-      {
+    } else if (st.controllerId == 2) {
+      if (lastController == 0) {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
       pi_dController.Reset();
-    }
-    else if (st.controllerId == 3 || st.controllerId == 5)
-    {
-      if (lastController == 0)
-      {
+    } else if (st.controllerId == 3 || st.controllerId == 5) {
+      if (lastController == 0) {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
       hinfController.Reset();
@@ -68,24 +52,15 @@ void loop()
     lastController = st.controllerId;
   }
 
-  if (st.controllerId == 1)
-  {
+  if (st.controllerId == 1) {
     pidController.Run();
-  }
-  else if (st.controllerId == 2)
-  {
+  } else if (st.controllerId == 2) {
     pi_dController.Run();
-  }
-  else if (st.controllerId == 3)
-  {
+  } else if (st.controllerId == 3) {
     hinfController.Run(true);
-  }
-  else if (st.controllerId == 5)
-  {
+  } else if (st.controllerId == 5) {
     hinfController.Run(false);
-  }
-  else
-  {
+  } else {
     stopMotor();
   }
 }

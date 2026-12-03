@@ -22,7 +22,9 @@ SystemCommandState cmdState = {
     60.0,       // targetRefDeg
     TRAJ_RAMP,  // trajMode
     10.0,       // rampRateDegPerSec
-    true        // teleplotEnabled
+    true,       // teleplotEnabled
+    true,       // antiWindupEnabled
+    false       // pi_dUseBmi (false = derivada AS5600, true = derivada BMI160)
 };
 bool pendingPrintMenu = false;
 bool pendingPrintStatus = false;
@@ -247,6 +249,36 @@ void processCommandLine(char* line) {
     return;
   }
 
+  if (strcmp(lower, "a") == 0 || strcmp(lower, "aw") == 0 ||
+      strcmp(lower, "antiwindup") == 0) {
+    bool enabled = false;
+    portENTER_CRITICAL(&valueMux);
+    cmdState.antiWindupEnabled = !cmdState.antiWindupEnabled;
+    enabled = cmdState.antiWindupEnabled;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage(enabled ? "Anti-windup: ON" : "Anti-windup: OFF", true);
+    return;
+  }
+
+  if (strcmp(lower, "b") == 0 || strcmp(lower, "bmi") == 0 ||
+      strcmp(lower, "bmi on") == 0 || strcmp(lower, "bmi off") == 0) {
+    bool enabled = false;
+    portENTER_CRITICAL(&valueMux);
+    if (strcmp(lower, "bmi on") == 0) {
+      cmdState.pi_dUseBmi = true;
+    } else if (strcmp(lower, "bmi off") == 0) {
+      cmdState.pi_dUseBmi = false;
+    } else {
+      cmdState.pi_dUseBmi = !cmdState.pi_dUseBmi;
+    }
+    enabled = cmdState.pi_dUseBmi;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage(
+        enabled ? "PI+D derivada: BMI160 (ON)" : "PI+D derivada: AS5600 (OFF)",
+        true);
+    return;
+  }
+
   if (strcmp(lower, "m") == 0 || strcmp(lower, "menu") == 0 ||
       strcmp(lower, "?") == 0 || strcmp(lower, "h") == 0 ||
       strcmp(lower, "help") == 0) {
@@ -352,7 +384,9 @@ void serial_reader_print_menu() {
   serialPort->println(F("    e           -> Modo Escalon"));
   serialPort->println(F("    t [vel]     -> Modo Rampa [opcional deg/s] (ej: t 10)"));
   serialPort->println(F("    v <vel>     -> Cambiar velocidad de rampa [deg/s]"));
-  serialPort->println(F("  [Visualizacion]"));
+  serialPort->println(F("  [Visualizacion y Opciones]"));
+  serialPort->println(F("    a / aw      -> Alternar anti-windup (ON/OFF)"));
+  serialPort->println(F("    b / bmi     -> Alternar derivada BMI160 en PI+D (ON/OFF)"));
   serialPort->println(F("    g           -> Alternar graficas Teleplot (ON/OFF)"));
   serialPort->println(F("    m / ?       -> Mostrar este menu y estado actual"));
   serialPort->println(F("=================================================="));
@@ -363,11 +397,13 @@ void serial_reader_print_status() {
   if (serialPort == nullptr) return;
   const SystemCommandState st = serial_reader_get_state();
   serialPort->printf(
-      "[Estado] Ctrl: %s | Ref: %.1f deg | Trayectoria: %s (%.1f deg/s) | Teleplot: %s\r\n",
+      "[Estado] Ctrl: %s | Ref: %.1f deg | Trayectoria: %s (%.1f deg/s) | AW: %s | PI+D BMI: %s | Teleplot: %s\r\n",
       controllerName(st.controllerId),
       st.targetRefDeg,
       (st.trajMode == TRAJ_RAMP) ? "RAMPA" : "ESCALON",
       st.rampRateDegPerSec,
+      st.antiWindupEnabled ? "ON" : "OFF",
+      st.pi_dUseBmi ? "ON" : "OFF",
       st.teleplotEnabled ? "ON" : "OFF");
 }
 

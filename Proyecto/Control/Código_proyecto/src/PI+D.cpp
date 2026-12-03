@@ -29,6 +29,7 @@ namespace
     double u = 0.0;
     double lastu = 0.0;
     double last_Derivada = 0.0;
+    double lastOmegaRad = 0.0;
     unsigned long last_Samble_time = 0;
 
     double derivativo(double measurement, double lastMeasurement, double TsSec, double N_val, double Kd_val, double &lastDeriv)
@@ -45,6 +46,7 @@ void PI_D::Reset()
     Integral = 0.0;
     Derivada = 0.0;
     last_Derivada = 0.0;
+    lastOmegaRad = 0.0;
     lastError = 0.0;
     lastAngle = readAngle();
     u = 0.0;
@@ -63,15 +65,30 @@ void PI_D::Run()
         reference = trajectory_update(Ts / 1000.0, angle / ANG_TO_DEG);
         error = reference - angle;
 
-        // PI+D: C2 deriva la medicion (angle), no el error
-        Derivada = derivativo(angle, lastAngle, Ts / 1000.0, N, Kd, last_Derivada);
+        const SystemCommandState st = serial_reader_get_state();
+
+        // PI+D: C2 actua sobre la velocidad medida (BMI160 directa o derivada filtrada de AS5600)
+        if (st.pi_dUseBmi)
+        {
+            double omegaRad = lastOmegaRad;
+            if (readGyroRadPerSec(omegaRad))
+            {
+                lastOmegaRad = omegaRad;
+            }
+            Derivada = Kd * lastOmegaRad;
+            last_Derivada = Derivada;  // Transferencia suave si se cambia a AS5600 en vivo
+        }
+        else
+        {
+            Derivada = derivativo(angle, lastAngle, Ts / 1000.0, N, Kd, last_Derivada);
+        }
 
         Proporcional = Kp * error;
 
-        // Anti-windup por clamping condicional: congela Integral si u satura en el mismo sentido del error
+        // Anti-windup por clamping condicional (conmutable desde el menu)
         const double nextIntegral = Integral + Ki * error * (Ts / 1000.0);
         const double u_try = Proporcional + nextIntegral - Derivada;
-        if (!((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0)))
+        if (!st.antiWindupEnabled || !((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0)))
         {
             Integral = nextIntegral;
         }
@@ -94,7 +111,7 @@ void PI_D::Run()
         lastError = error;
         lastAngle = angle;
 
-        if (serial_reader_get_state().teleplotEnabled)
+        if (st.teleplotEnabled)
         {
             sendTeleplotTelemetry(reference, angle, error, u, lastu);
         }

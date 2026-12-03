@@ -6,11 +6,11 @@ I = 3.2*382.232e-7; % inercia brazo [kg*m^2]
 m = 30.00e-3; % masa  brazo [kg]
 g = 9.81; % gravedad [m/s^2]
 ThetaLin = deg2rad(50);
-%========Frición Viscosa =========== 
+%========Frición Viscosa ===========
 %B = -c.b*I/r^2;
 
 % B = 0.0041; %Ajustado para seguir envolvente[Estático]
- B = 6*0.0041; %Ajustado para mejor respuesta dinámica
+B = 6*0.0041; %Ajustado para mejor respuesta dinámica
 
 %========Torque mínimo ==============[Experimentos]
 Tc = 2.7425e-05;
@@ -31,7 +31,7 @@ kuf_0 = 9.2568e-04;
 % kuf_d = fit_exp.d;
 
 kuf_a = 0.0642;
-kuf_b = 0.0046; 
+kuf_b = 0.0046;
 kuf_c = -0.0647;
 kuf_d = -0.0187;
 
@@ -104,10 +104,10 @@ W3 = [W3T, 0; 0, tf(1e-5)];
 augmented = augw(Gdob,W1,W2,W3)
 ncont = 1;
 nmeas = 2;
-[K1, sys_CL,gam1,info] = hinfsyn(augmented,nmeas,ncont);   
+[K1, sys_CL,gam1,info] = hinfsyn(augmented,nmeas,ncont);
 K = tf(K1);
 % L = K*tfSysLong(2);
-% 
+%
 % T = L/(1+L);
 % S = 1/(1+L);
 Sth = minreal(sys_CL(1,1)/W1T);   % referencia theta -> error theta
@@ -130,3 +130,7 @@ grid on
 % [NumG6, DenG6] = tfdata(Gdob(2), 'v');
 
 % bandwidth(Tth)
+
+K_min = minreal(K)
+
+K_discrete = c2d(K_min, 0.005, 'tustin')

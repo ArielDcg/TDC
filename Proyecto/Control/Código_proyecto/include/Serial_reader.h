@@ -15,6 +15,8 @@ struct SystemCommandState
     TrajectoryMode trajMode;   // TRAJ_STEP o TRAJ_RAMP
     double rampRateDegPerSec;  // velocidad de rampa [deg/s], por defecto 10.0
     bool teleplotEnabled;      // true = enviar datos Teleplot cuando hay control activo
+    bool antiWindupEnabled;    // true = anti-windup condicional activo
+    bool pi_dUseBmi;           // true = PI+D usa BMI160 para derivada, false = derivada de AS5600
 };
 
 void serial_reader_begin(HardwareSerial& serial = Serial, uint32_t baud = 115200);
