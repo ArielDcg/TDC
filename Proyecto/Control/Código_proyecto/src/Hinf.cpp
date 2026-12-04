@@ -12,16 +12,16 @@ namespace
 constexpr double DEG2RAD = 3.14159265358979323846 / 180.0;
 constexpr double RAD2DEG = 180.0 / 3.14159265358979323846;
 
+static_assert(HINF_N >= 1, "HINF_N debe ser >= 1");
+static_assert(HINF_NU == 1 || HINF_NU == 2,
+              "HINF_NU debe ser 1 (solo AS5600) o 2 (AS5600 + BMI160)");
+
 // Limites de actuacion
 constexpr double U_MIN = 0.0;
 constexpr double U_MAX = 95.0;          // Tope inicial de seguridad [% PWM]
 
-// Compensacion de equilibrio por LUT experimental con filtro de 1er orden
-constexpr double UFF_GAIN = 1.0;
-constexpr double TAU_FF_S = 1.333333333333;  // Alineado con el polo lento -0.75 rad/s de K
-
-// Telemetria Teleplot diezmada cada 6 ciclos (6 * 5 ms = 30 ms)
-constexpr int TELEM_DIV = 6;
+// Telemetria Teleplot diezmada a ~30 ms (independiente de HINF_TS_S)
+constexpr int TELEM_DIV = (HINF_TS_US >= 30000UL) ? 1 : static_cast<int>(30000UL / HINF_TS_US);
 
 // Estado interno del controlador (aislado en namespace anonimo)
 double x[HINF_N] = {};
@@ -103,10 +103,13 @@ void Hinf::Run(bool motorHabilitado)
         initialized = true;
 
         Serial.printf(
-            "%s | orden=%d | Ts=%.1f ms | Umax=%.0f%%\r\n",
+            "%s | orden=%d | entradas=%d (%s) | Ts=%.1f ms | FF=%s | Umax=%.0f%%\r\n",
             motorHabilitado ? "H-inf ACTIVO" : "H-inf EN SECO (motor apagado)",
             HINF_N,
+            HINF_NU,
+            (HINF_NU == 1) ? "AS5600" : "AS5600+BMI160",
             HINF_TS_S * 1000.0,
+            (HINF_UFF_GAIN != 0.0) ? "ON" : "OFF",
             U_MAX);
         return;
     }
@@ -127,36 +130,61 @@ void Hinf::Run(bool motorHabilitado)
 
     const uint32_t t0Us = micros();
 
-    // 1. Medicion de angulo
+    // 1. Medicion de sensores (AS5600 siempre; BMI160 en cada ciclo solo si HINF_NU == 2)
     const double theta = static_cast<double>(readAngle());
     const double thetaDeg = theta * RAD2DEG;
 
-    if (!readGyroRadPerSec(omega))
+    if (HINF_NU >= 2)
     {
-        ++gyroErr;
+        if (!readGyroRadPerSec(omega))
+        {
+            ++gyroErr;
+        }
     }
 
-    // 2. Referencia desde Serial_reader y filtro de primer orden para feedforward
+    // 2. Referencia desde Serial_reader y filtro opcional para feedforward
     const SystemCommandState st = serial_reader_get_state();
     const double rTheta = trajectory_update(HINF_TS_S, thetaDeg);
     const double rDeg = rTheta * RAD2DEG;
     const double rOmega = (st.trajMode == TRAJ_RAMP) ? ((rTheta - rPrevRad) / HINF_TS_S) : 0.0;
     rPrevRad = rTheta;
 
-    rFfDeg += (HINF_TS_S / (TAU_FF_S + HINF_TS_S)) * (rDeg - rFfDeg);
+    if (HINF_TAU_FF_S > 0.0)
+    {
+        rFfDeg += (HINF_TS_S / (HINF_TAU_FF_S + HINF_TS_S)) * (rDeg - rFfDeg);
+    }
+    else
+    {
+        rFfDeg = rDeg;
+    }
 
-    // 3. Ley de control H-infinito en espacio de estados + compensacion de equilibrio
-    const double e0 = rTheta - theta;
-    const double e1 = rOmega - omega;
+    // 3. Ley de control H-infinito en espacio de estados discreto (estilo C_Hinf.m):
+    //    du[k] = C_d * x[k] + D_d * e[k]
+    const double e[2] = {rTheta - theta, rOmega - omega};
 
-    double du = HINF_DD[0] * e0 + HINF_DD[1] * e1;
+    double du = 0.0;
+    for (int j = 0; j < HINF_NU; ++j)
+    {
+        du += HINF_DD[j] * e[j];
+    }
     for (int i = 0; i < HINF_N; ++i)
     {
         du += HINF_CD[i] * x[i];
     }
 
-    const double u_ff = UFF_GAIN * interpFeedforward(rFfDeg);
+    const double u_ff = (HINF_UFF_GAIN != 0.0) ? (HINF_UFF_GAIN * interpFeedforward(rFfDeg)) : 0.0;
     const double u_uns = u_ff + du;
+
+    if (!isfinite(u_uns))
+    {
+        stopMotor();
+        for (int i = 0; i < HINF_N; ++i)
+        {
+            x[i] = 0.0;
+        }
+        Serial.println("[!] Hinf: salida no finita (NaN/Inf), motor detenido y estados reiniciados.");
+        return;
+    }
 
     double u = u_uns;
     if (u > U_MAX)
@@ -169,7 +197,7 @@ void Hinf::Run(bool motorHabilitado)
     }
     const bool sat = (u_uns > U_MAX) || (u_uns < U_MIN);
 
-    // 4. Actuacion inmediata antes de imprimir telemetria
+    // 4. Actuacion inmediata antes de actualizar estados/telemetria
     if (motorHabilitado)
     {
         const int pwmVal = constrain(static_cast<int>(lround(u * 2.55)), 0, 255);
@@ -180,14 +208,18 @@ void Hinf::Run(bool motorHabilitado)
         stopMotor();
     }
 
-    // 5. Actualizacion de estados x[k+1] con anti-windup condicional
+    // 5. Actualizacion de estados: x[k+1] = A_d * x[k] + B_d * e[k]
     double xn[HINF_N];
     for (int i = 0; i < HINF_N; ++i)
     {
-        double acc = HINF_BD[i][0] * e0 + HINF_BD[i][1] * e1;
+        double acc = 0.0;
         for (int j = 0; j < HINF_N; ++j)
         {
             acc += HINF_AD[i][j] * x[j];
+        }
+        for (int j = 0; j < HINF_NU; ++j)
+        {
+            acc += HINF_BD[i][j] * e[j];
         }
         xn[i] = acc;
     }
@@ -201,7 +233,11 @@ void Hinf::Run(bool motorHabilitado)
     }
     else
     {
-        double du_n = HINF_DD[0] * e0 + HINF_DD[1] * e1;
+        double du_n = 0.0;
+        for (int j = 0; j < HINF_NU; ++j)
+        {
+            du_n += HINF_DD[j] * e[j];
+        }
         for (int i = 0; i < HINF_N; ++i)
         {
             du_n += HINF_CD[i] * xn[i];
@@ -221,16 +257,23 @@ void Hinf::Run(bool motorHabilitado)
         maxExecUs = execUs;
     }
 
-    // 6. Telemetria diezmada (30 ms) para Teleplot
+    // 6. Telemetria diezmada (~30 ms) para Teleplot
     ++telemCount;
     if (telemCount >= TELEM_DIV)
     {
         telemCount = 0;
         if (st.teleplotEnabled)
         {
+            if (HINF_NU == 1)
+            {
+                if (!readGyroRadPerSec(omega))
+                {
+                    ++gyroErr;
+                }
+            }
             Serial.printf(">Referencia[°]:%.2f\r\n", rDeg);
             Serial.printf(">Angulo[°]:%.2f\r\n", thetaDeg);
-            Serial.printf(">Error[°]:%.2f\r\n", e0 * RAD2DEG);
+            Serial.printf(">Error[°]:%.2f\r\n", e[0] * RAD2DEG);
             Serial.printf(">V_ang[deg/s]:%.2f\r\n", omega * RAD2DEG);
             Serial.printf(">Control[PWM]:%.2f\r\n", u);
             Serial.printf(">Control_no_sat[PWM]:%.2f\r\n", u_uns);

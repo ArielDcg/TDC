@@ -65,13 +65,13 @@ Se considera un motor DC de imán permanente que acciona un brazo rígido de lon
 \toprule
 \textbf{Parámetro} & \textbf{Descripción} & \textbf{Valor reportado} \\
 \midrule
-$k$ & Constante electromecánica & $0.149$ \\
-$J$ & Inercia equivalente & $42.51$ \\
-$B$ & Fricción viscosa & $0.01$ \\
+$k$ & Constante electromecánica & $0.149\,\mathrm{N\cdot m/A}$ \\
+$J$ & Inercia equivalente & $42.51\,\mathrm{kg\cdot m^2}$ \\
+$B$ & Fricción viscosa & $0.01\,\mathrm{N\cdot m\cdot s/rad}$ \\
 $R$ & Resistencia de armadura & $6\,\Omega$ \\
-$l$ & Longitud del brazo & $0.05$ \\
-$g$ & Aceleración gravitacional & $9.8$ \\
-$m$ & Masa nominal de la carga & $50$ \\
+$l$ & Longitud del brazo & $0.05\,\mathrm{m}$ \\
+$g$ & Aceleración gravitacional & $9.8\,\mathrm{m/s^2}$ \\
+$m$ & Masa nominal de la carga & $50\,\mathrm{kg}$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -157,6 +157,8 @@ sujeto a las seis condiciones de frontera en $t_0 = 0\,\mathrm{s}$ y $t_f = 0.5\
 \end{equation}
 Derivando \eqref{eq:pol5} dos veces y evaluando en $t_0 = 0$ y $t_f = 0.5$, se plantea el sistema lineal $A_{\text{sys}}\,p = b_{\text{sys}}$ implementado en \texttt{Trayectorias.m}:
 \begin{equation}\label{eq:sis_6x6}
+\setlength{\arraycolsep}{3pt}
+\footnotesize
 \begin{bmatrix}
 0 & 0 & 0 & 0 & 0 & 1 \\
 t_f^5 & t_f^4 & t_f^3 & t_f^2 & t_f & 1 \\
@@ -171,9 +173,11 @@ t_f^5 & t_f^4 & t_f^3 & t_f^2 & t_f & 1 \\
 \end{equation}
 Resolviendo \eqref{eq:sis_6x6} se obtienen $a_0 = a_1 = a_2 = 0$ y los coeficientes no nulos:
 \begin{equation}
-    a_3 = \frac{40\pi}{3} \approx 41.8879,\quad
-    a_4 = -40\pi \approx -125.6637,\quad
-    a_5 = 32\pi \approx 100.5310.
+\begin{aligned}
+    a_3 &= \frac{40\pi}{3} \approx 41.8879\,\mathrm{rad/s^3}, \\
+    a_4 &= -40\pi \approx -125.6637\,\mathrm{rad/s^4}, \\
+    a_5 &= 32\pi \approx 100.5310\,\mathrm{rad/s^5}.
+\end{aligned}
 \end{equation}
 Por lo tanto, las expresiones analíticas de posición, velocidad y aceleración deseadas en el intervalo $t \in [0, 0.5]\,\mathrm{s}$ son:
 \begin{align}
@@ -195,7 +199,7 @@ El modelo construido hasta el momento (\texttt{Tarea3.slx} y \texttt{Tarea3\_202
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{simulink_punto2.pdf}
+    \includegraphics[width=\linewidth]{simulink_punto2.eps}
     \caption{Diagrama de bloques actual en Simulink (\texttt{Tarea3.slx}) para el controlador por dinámica inversa con lazo PD.}
     \label{fig:simulink_p2}
 \end{figure}
