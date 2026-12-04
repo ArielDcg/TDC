@@ -19,7 +19,7 @@
 \title{%
     \includegraphics[height=3cm]{LogoUnalpng.eps}\\[0.35em]
     \textbf{Control por dinámica inversa y control adaptativo directo de un motor DC}\\[0.2em]
-    {\large Avance preliminar: modelamiento, dinámica inversa y planificación de trayectorias}%
+    {\large Modelamiento, dinámica inversa, trayectorias y control adaptativo directo}%
 }
 \author{%
     \IEEEauthorblockN{Samuel David Negrete Lancheros\IEEEauthorrefmark{1},
@@ -33,25 +33,27 @@
               \IEEEauthorrefmark{3}leacevedo,
               \IEEEauthorrefmark{4}arcardenass\}@unal.edu.co\\
     \textit{Técnicas de Control (Periodo 2026-II) --- Profesor: Jorge Iván Sofrony Esmeral}\\
-    Informe Tarea 3 (avance hasta el Punto 2) --- Diciembre de 2026}
+    Informe Tarea 3 (avance hasta el Punto 3) --- Diciembre de 2026}
 }
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Este documento recoge el avance preliminar de la Tarea 3 correspondiente al modelamiento matemático, control por dinámica inversa con lazo externo PD y planificación de trayectorias polinómicas de quinto orden para un motor DC de imán permanente sometido a una carga gravitacional en un plano vertical. Se presentan las ecuaciones electromecánicas y su formulación en variables de estado, la ley de control por dinámica inversa que compensa las no linealidades nominales de la planta, las condiciones de estabilidad del error de seguimiento en función de $K_p$ y $K_d$, el cálculo de los coeficientes del polinomio de quinto orden en MATLAB y la implementación preliminar en Simulink para el escenario nominal.
+Este documento presenta el avance de la Tarea 3 correspondiente al modelamiento electromecánico de un motor DC de imán permanente con carga gravitacional, el control por dinámica inversa con lazo externo PD, la planificación de trayectorias mediante un polinomio de quinto orden y el diseño de un controlador adaptativo directo basado en el método directo de Lyapunov. Se formula la dinámica del error de seguimiento en términos del regresor $\phi(t)$ y del error paramétrico asociado a la masa desconocida, se resuelve la ecuación continua de Lyapunov $A^T P + PA = -Q$ y se valida la convergencia de seguimiento y estimación en línea para una masa real $m = 300\,\mathrm{kg}$ partiendo de un valor nominal inicial $\hat{m}(0) = 50\,\mathrm{kg}$.
 \end{abstract}
 
 \section{Objetivos}
-\textbf{Objetivo general.} Diseñar, implementar y evaluar estrategias de control por dinámica inversa para un motor DC de imán permanente con carga gravitacional, preparando la base para su posterior extensión adaptativa frente a incertidumbre paramétrica.
+\textbf{Objetivo general.} Diseñar, implementar y evaluar estrategias de control por dinámica inversa y control adaptativo directo para un motor DC de imán permanente sometido a una carga gravitacional variable.
 
-\textbf{Objetivos específicos (avance actual).}
+\textbf{Objetivos específicos (avance hasta el Punto 3).}
 \begin{enumerate}[itemsep=2pt]
     \item Obtener el modelo dinámico no lineal del motor considerando los efectos eléctricos, mecánicos y gravitacionales, y expresarlo en variables de estado.
     \item Determinar la ley de control por dinámica inversa con seguimiento PD y establecer sus condiciones de estabilidad en función de $K_p$ y $K_d$.
     \item Diseñar una trayectoria angular mediante un polinomio de quinto orden con condiciones de contorno suaves en posición, velocidad y aceleración.
     \item Implementar la planta no lineal y el controlador por dinámica inversa en MATLAB/Simulink para la condición nominal de operación.
+    \item Formular la dinámica del error con regresor $\phi(t)$, diseñar la ley de adaptación mediante el método directo de Lyapunov y calcular la matriz $P = P^T \succ 0$ que satisface $A^T P + PA = -Q$.
+    \item Evaluar el controlador adaptativo en MATLAB/Simulink frente a una masa real desconocida $m = 300\,\mathrm{kg}$ y analizar las condiciones de convergencia del error y paramétrica.
 \end{enumerate}
 
 \section{Descripción del sistema}
@@ -221,11 +223,202 @@ La Figura~\ref{fig:seguimiento_p2} presenta la respuesta preliminar obtenida al 
     \label{fig:seguimiento_p2}
 \end{figure}
 
+\section{Punto 3. Diseño del controlador adaptativo}
+
+En esta sección se asume que todos los parámetros electromecánicos de la planta ($k, J, B, R, l, g$) son conocidos, mientras que la masa de la carga $m$ es desconocida y constante, por lo cual debe estimarse en línea mediante una ley de adaptación directa.
+
+\subsection{Dinámica del error y formulación con regresor}
+Sea $\Theta = m$ el parámetro real desconocido, $\hat{\Theta}(t) = \hat{m}(t)$ su estimación en línea y $\tilde{\Theta}(t)$ el error paramétrico definido explícitamente como:
+\begin{equation}\label{eq:err_param}
+    \boxed{\tilde{\Theta}(t) = \hat{\Theta}(t) - \Theta = \hat{m}(t) - m.}
+\end{equation}
+Bajo el principio de certeza equivalente, se sustituye la masa nominal fija $m$ en \eqref{eq:din_inv} por la estimación $\hat{m}(t)$, obteniendo la ley de control por dinámica inversa adaptativa:
+\begin{equation}\label{eq:din_inv_adap}
+    V_{in}(t) = \frac{R}{k}\left[ J a_x + \left(B + \frac{k^2}{R}\right)\dot{\theta} + \hat{m}(t)\,g l\cos\theta \right],
+\end{equation}
+donde $a_x$ conserva la estructura PD con prealimentación de \eqref{eq:ax_pd}. Al sustituir \eqref{eq:din_inv_adap} en la dinámica real de la planta \eqref{eq:modelo_nolineal} (que depende de la masa verdadera $m$), los términos de fricción viscosa y fuerza contraelectromotriz se cancelan exactamente, resultando:
+\begin{equation}
+    J\ddot{\theta} + mgl\cos\theta = J a_x + \hat{m}(t)gl\cos\theta.
+\end{equation}
+Dividiendo por la inercia $J$ y reemplazando $a_x$ desde \eqref{eq:ax_pd} con la convención de error de seguimiento $\tilde{\theta} = \theta - \theta_d$:
+\begin{equation}\label{eq:err_2orden_adap}
+    \ddot{\tilde{\theta}} + K_d\dot{\tilde{\theta}} + K_p\tilde{\theta} = \frac{g l\cos\theta(t)}{J}\big(\hat{m}(t) - m\big) = \phi(t)\,\tilde{\Theta}(t).
+\end{equation}
+Identificando la relación Euler--Lagrange $\hat{M}^{-1}\mathbb{Y}(\theta) = J^{-1}gl\cos\theta$, el regresor escalar asociado al parámetro desconocido $m$ queda definido por:
+\begin{equation}\label{eq:regresor}
+    \boxed{\phi(t) = \frac{g l\cos\theta(t)}{J}.}
+\end{equation}
+En variables de estado para el vector de error $e = \begin{bmatrix} \tilde{\theta} & \dot{\tilde{\theta}} \end{bmatrix}^T = \begin{bmatrix} \theta - \theta_d & \dot{\theta} - \dot{\theta}_d \end{bmatrix}^T$, la dinámica del error de seguimiento se expresa como:
+\begin{equation}\label{eq:error_adap_ss}
+    \boxed{\dot{e} = A e + B\,\phi(t)\,\tilde{\Theta}(t),}
+\end{equation}
+con
+\begin{equation}
+    A = \begin{bmatrix} 0 & 1 \\ -K_p & -K_d \end{bmatrix}, \qquad
+    B = \begin{bmatrix} 0 \\ 1 \end{bmatrix}.
+\end{equation}
+
+\subsection{Ley de adaptación mediante el método directo de Lyapunov}
+Dado que $K_p > 0$ y $K_d > 0$, la matriz $A$ es Hurwitz; por lo tanto, para cualquier matriz simétrica definida positiva de diseño $Q = Q^T \succ 0$ existe una única solución $P = P^T \succ 0$ que satisface la ecuación continua de Lyapunov:
+\begin{equation}\label{eq:lyap_p3}
+    \boxed{A^T P + P A = -Q.}
+\end{equation}
+Sea $\Gamma > 0$ un peso de adaptación positivo. Se propone la función candidata de Lyapunov cuadrática en los errores de seguimiento y paramétrico:
+\begin{equation}\label{eq:V_p3}
+    V(e,\tilde{\Theta}) = e^T P e + \tilde{\Theta}^T \Gamma \tilde{\Theta}.
+\end{equation}
+Suponiendo que la masa real de la carga permanece constante ($\dot{\Theta} = 0$), se cumple $\dot{\tilde{\Theta}} = \dot{\hat{\Theta}} = \dot{\hat{m}}$. Derivando \eqref{eq:V_p3} a lo largo de las trayectorias de \eqref{eq:error_adap_ss}:
+\begin{align}
+    \dot{V} &= \dot{e}^T P e + e^T P \dot{e} + 2\tilde{\Theta}^T \Gamma \dot{\hat{\Theta}} \notag\\
+            &= e^T(A^T P + P A)e + 2 e^T P B\,\phi(t)\,\tilde{\Theta} + 2\tilde{\Theta}^T \Gamma \dot{\hat{\Theta}}.
+\end{align}
+Sustituyendo \eqref{eq:lyap_p3} y factorizando $\tilde{\Theta}^T$ (recordando que $e^T P B \phi \tilde{\Theta} = \tilde{\Theta}^T \phi^T B^T P e$ al tratarse de un escalar):
+\begin{equation}
+    \dot{V} = -e^T Q e + 2\tilde{\Theta}^T\Big(\Gamma \dot{\hat{\Theta}} + \phi^T(t) B^T P e\Big).
+\end{equation}
+Para anular el término indefinido en signo se selecciona la ley de adaptación directa:
+\begin{equation}\label{eq:ley_adap_p3}
+\boxed{
+\begin{aligned}
+    \dot{\hat{\Theta}} &= -\Gamma^{-1}\phi^T(t) B^T P e, \\
+    \dot{\hat{m}}(t) &= -\Gamma^{-1}\frac{g l\cos\theta(t)}{J}\,B^T P e(t),
+\end{aligned}}
+\end{equation}
+con lo cual la derivada de la función candidata se reduce a:
+\begin{equation}\label{eq:Vdot_p3}
+    \boxed{\dot{V} = -e^T Q e \le 0.}
+\end{equation}
+
+\subsection{Determinación de la matriz $P = P^T \succ 0$}
+Sea $P = \begin{bmatrix} p_{11} & p_{12} \\ p_{12} & p_{22} \end{bmatrix}$ y $Q = \operatorname{diag}(q_1, q_2) \succ 0$. Expandiendo \eqref{eq:lyap_p3} componente a componente se obtiene el sistema lineal:
+\begin{equation}
+\begin{aligned}
+    -2 K_p p_{12} &= -q_1, \\
+    p_{11} - K_d p_{12} - K_p p_{22} &= 0, \\
+    2 p_{12} - 2 K_d p_{22} &= -q_2,
+\end{aligned}
+\end{equation}
+cuya solución simbólica cerrada para cualesquiera $K_p, K_d > 0$ es:
+\begin{equation}\label{eq:P_simbolica}
+    p_{12} = \frac{q_1}{2 K_p}, \quad
+    p_{22} = \frac{q_1 + K_p q_2}{2 K_p K_d}, \quad
+    p_{11} = K_d p_{12} + K_p p_{22}.
+\end{equation}
+Para el caso de diseño con $K_p = 100$, $K_d = 20$ ($\lambda(A) = \{-10, -10\}$) y $Q = I_2$ ($q_1 = q_2 = 1$), la solución obtenida analíticamente y verificada en MATLAB mediante \texttt{lyap(A', Q)} es:
+\begin{equation}\label{eq:P_numerica}
+\boxed{
+\begin{aligned}
+    P &= \begin{bmatrix} 2.6250 & 0.0050 \\ 0.0050 & 0.02525 \end{bmatrix}, \\
+    B^T P &= \begin{bmatrix} 0.0050 & 0.02525 \end{bmatrix}.
+\end{aligned}}
+\end{equation}
+Sus autovalores son $\lambda(P) = \{0.025240,\; 2.625010\} > 0$ y el residuo numérico obtenido es $\|A^T P + P A + Q\|_\infty = 4.441\times 10^{-16}$, confirmando que $P = P^T \succ 0$.
+
+\subsection{Implementación en MATLAB/Simulink y resultados ($m = 300\,\mathrm{kg}$)}
+El controlador adaptativo se implementó en el script \texttt{Punto3\_Adaptativo.m} y en el diagrama \texttt{Tarea3\_Adaptativo.slx} (Figura~\ref{fig:simulink_p3}), empleando el integrador de paso variable \texttt{ode45} durante $t \in [0, 20]\,\mathrm{s}$. A diferencia de la implementación preliminar del Punto 2, la trayectoria de quinto orden se evalúa saturando el tiempo en $[0, 0.5]\,\mathrm{s}$ y fijando $\dot{\theta}_d(t) = \ddot{\theta}_d(t) = 0$ para $t > 0.5\,\mathrm{s}$ de forma continua. La planta real utiliza $m_{\text{real}} = 300\,\mathrm{kg}$, mientras que el estimador arranca en la masa nominal $\hat{m}(0) = 50\,\mathrm{kg}$.
+
+Debido a que el regresor tiene magnitud reducida ($\phi(0) \approx 0.0115\,\mathrm{s^{-2}kg^{-1}}$) y a que $p_{12} = 0.005$, en estado cuasi-estacionario la tasa efectiva de convergencia es proporcional a $\Gamma^{-1}\phi^2 p_{12}/K_p \approx 5\times 10^{-9}\,\Gamma^{-1}$. Por ello se seleccionó $\Gamma^{-1} = 5\times 10^8$, lo que permite una adaptación rápida dentro de la ventana de $20\,\mathrm{s}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{simulink_adaptativo.eps}
+    \caption{Diagrama de bloques en Simulink (\texttt{Tarea3\_Adaptativo.slx}) del controlador adaptativo directo por dinámica inversa y Lyapunov.}
+    \label{fig:simulink_p3}
+\end{figure}
+
+Las Figuras~\ref{fig:adap_seg}, \ref{fig:adap_err} y \ref{fig:adap_masa} muestran las señales obtenidas de posición, velocidad, errores de seguimiento, estimación de masa $\hat{m}(t)$ y voltaje aplicado $V_{in}(t)$, cuyos indicadores principales se resumen en la Tabla~\ref{tab:resumen_p3}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{adaptativo_seguimiento.eps}
+    \caption{Seguimiento de posición y velocidad angular con control adaptativo durante el transitorio inicial ($m_{\text{real}} = 300\,\mathrm{kg}$, $\hat{m}(0) = 50\,\mathrm{kg}$).}
+    \label{fig:adap_seg}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{adaptativo_errores.eps}
+    \caption{Evolución temporal de los errores de seguimiento en posición $e_\theta(t)$ y velocidad $e_{\dot{\theta}}(t)$ en $[0, 20]\,\mathrm{s}$.}
+    \label{fig:adap_err}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{adaptativo_masa.eps}
+    \caption{Estimación en línea de la masa $\hat{m}(t)$ hacia el valor real $m = 300\,\mathrm{kg}$ y esfuerzo de control $V_{in}(t)$.}
+    \label{fig:adap_masa}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Métricas de desempeño del controlador adaptativo ($m_{\text{real}} = 300\,\mathrm{kg}$, $\Gamma^{-1} = 5\times 10^8$).}
+\label{tab:resumen_p3}
+\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Magnitud evaluada} & \textbf{Valor observado} \\
+\midrule
+Posición $\theta(20\,\mathrm{s})$ & $0.523558\,\mathrm{rad}$ ($\pi/6 \approx 0.5236$) \\
+Mínimo error $\min e_\theta(t)$ & $-2.365\times 10^{-3}\,\mathrm{rad}$ \\
+Error final $e_\theta(20\,\mathrm{s})$ & $-4.071\times 10^{-5}\,\mathrm{rad}$ \\
+Rango de $e_{\dot{\theta}}(t)$ & $[-0.0493,\; 0.0235]\,\mathrm{rad/s}$ \\
+Error final $e_{\dot{\theta}}(20\,\mathrm{s})$ & $7.487\times 10^{-6}\,\mathrm{rad/s}$ \\
+Pico en $\hat{m}(t)$ & $396.80\,\mathrm{kg}$ ($t < 0.2\,\mathrm{s}$) \\
+Masa final $\hat{m}(20\,\mathrm{s})$ & $299.61\,\mathrm{kg}$ (err. $-0.39\,\mathrm{kg}$) \\
+Rango de $V_{in}(t)$ & $[-15.38,\; 27.78]\,\mathrm{kV}$ \\
+Voltaje final $V_{in}(20\,\mathrm{s})$ & $5126.52\,\mathrm{V}$ (teór. $5129.6\,\mathrm{V}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Al inicio del movimiento ($t \in [0, 0.1]\,\mathrm{s}$), el déficit inicial de $250\,\mathrm{kg}$ en $\hat{m}(0)$ provoca un ligero rezago negativo en la posición ($-2.365\times 10^{-3}\,\mathrm{rad}$). La ley adaptativa reacciona aumentando rápidamente $\hat{m}(t)$ hasta estabilizarse asintóticamente en $300\,\mathrm{kg}$, mientras que el error de seguimiento se extingue hacia cero y el voltaje converge al par estático requerido para sostener la masa real a $\theta = \pi/6$.
+
+\subsection{Convergencia del error y convergencia paramétrica}
+\subsubsection{Estabilidad y convergencia del error de seguimiento}
+A partir de \eqref{eq:V_p3} y \eqref{eq:Vdot_p3}, dado que $P, \Gamma \succ 0$ y $Q \succ 0$, se satisface $\dot{V}(t) = -e^T Q e \le 0$ para todo $t \ge 0$, por lo cual:
+\begin{equation}
+    0 \le V(t) \le V(0) < \infty.
+\end{equation}
+Esto garantiza que el sistema es estable en el sentido de Lyapunov y que tanto el vector de error $e(t)$ como el error paramétrico $\tilde{\Theta}(t)$ están acotados ($e, \tilde{\Theta} \in \mathcal{L}_\infty$). Integrando $\dot{V}$ entre $0$ y $t$:
+\begin{equation}
+    \int_0^t e^T(\tau) Q e(\tau)\,d\tau = V(0) - V(t) \le V(0) < \infty.
+\end{equation}
+Como $e^T Q e \ge \lambda_{\min}(Q)\|e\|^2$ con $\lambda_{\min}(Q) > 0$, tomando el límite $t \to \infty$ resulta $e \in \mathcal{L}_2$:
+\begin{equation}
+    \int_0^\infty \|e(t)\|^2\,dt \le \frac{V(0)}{\lambda_{\min}(Q)} < \infty.
+\end{equation}
+Por otra parte, dado que la trayectoria deseada $(\theta_d, \dot{\theta}_d, \ddot{\theta}_d)$ es acotada y el regresor cumple $|\phi(t)| = \left|\frac{g l}{J}\cos\theta(t)\right| \le \frac{g l}{J} < \infty$, de \eqref{eq:error_adap_ss} se deduce que $\dot{e} = A e + B\phi\tilde{\Theta} \in \mathcal{L}_\infty$. En consecuencia, la derivada segunda $\ddot{V} = -2 e^T Q \dot{e}$ es acotada, lo que asegura que $\dot{V}(t)$ y $e(t)$ son uniformemente continuos (propiedad de uniformidad). Aplicando el \textbf{lema de Barbalat} \cite{slotine}, se concluye la convergencia asintótica del error de seguimiento:
+\begin{equation}\label{eq:barbalat_p3}
+\boxed{
+\begin{aligned}
+    \lim_{t\to\infty} e(t) = 0 \;\Longrightarrow\;& \lim_{t\to\infty}\theta(t) = \theta_d(t), \\
+    &\lim_{t\to\infty}\dot{\theta}(t) = \dot{\theta}_d(t).
+\end{aligned}}
+\end{equation}
+
+\subsubsection{Condiciones para la convergencia paramétrica}
+La convergencia $e(t) \to 0$ implica, mediante \eqref{eq:error_adap_ss} y la uniformidad de $\dot{e}$, que $\lim_{t\to\infty} \phi(t)\tilde{\Theta}(t) = 0$, pero no garantiza por sí sola que $\tilde{\Theta}(t) \to 0$ para una señal arbitraria. Para asegurar convergencia exponencial del parámetro estimado hacia su valor real ($\hat{m}(t) \to m$) es necesario y suficiente que el regresor $\phi(t)$ satisfaga la condición de \textbf{excitación persistente (PE)} \cite{slotine,landau}: existen constantes $T_0 > 0$ y $\alpha_1, \alpha_2 > 0$ tales que, para todo $t \ge t_0$,
+\begin{equation}\label{eq:pe_p3}
+    \alpha_1 I \le \int_t^{t+T_0} \phi^T(\tau)\phi(\tau)\,d\tau \le \alpha_2 I.
+\end{equation}
+En este problema particular existe \textbf{un único parámetro desconocido escalar} ($m \in \mathbb{R}$) y la trayectoria alcanza el equilibrio $\theta_d = \pi/6\,\mathrm{rad}$. En dicha posición:
+\begin{equation}
+\begin{aligned}
+    \lim_{t\to\infty}\phi(t) &= \frac{g l}{J}\cos\left(\frac{\pi}{6}\right) \\
+    &= \frac{9.8 \times 0.05}{42.51}\frac{\sqrt{3}}{2} \approx 0.0100\,\mathrm{s^{-2}kg^{-1}} \ne 0.
+\end{aligned}
+\end{equation}
+Dado que $\phi(t)$ tiende a una constante no nula, $\int_t^{t+T_0} \phi^2(\tau)\,d\tau \to \phi_\infty^2 T_0 > 0$, por lo cual la condición PE se cumple incluso en estado estacionario y $\hat{m}(t)$ converge al valor real $300\,\mathrm{kg}$. Por el contrario, si la referencia final fuese vertical ($\theta_d = \pm \pi/2$, donde $\cos(\pm\pi/2) = 0$ y el torque gravitacional desaparece) o si se intentaran estimar simultáneamente múltiples parámetros con una referencia constante, el regresor perdería excitación persistente y los estimadores podrían converger a un subespacio con error de seguimiento nulo pero sesgo paramétrico.
+
 \begin{thebibliography}{9}
 \bibitem{guia_t3}
 Sofrony, J. (2026). \textit{Tarea 3 -- Técnicas de Control: Control por dinámica inversa y control adaptativo directo de un motor DC}. Universidad Nacional de Colombia.
 \bibitem{slotine}
 Slotine, J.-J. E. y Li, W. (1991). \textit{Applied Nonlinear Control}. Prentice Hall.
+\bibitem{spong}
+Spong, M. W., Hutchinson, S. y Vidyasagar, M. (2006). \textit{Robot Modeling and Control}. John Wiley \& Sons.
+\bibitem{landau}
+Landau, I. D., Lozano, R., M'Saad, M. y Karimi, A. (2011). \textit{Adaptive Control: Algorithms, Analysis and Applications}. Springer.
 \end{thebibliography}
 
 \end{document}

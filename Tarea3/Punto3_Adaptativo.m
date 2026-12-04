@@ -1,12 +1,3 @@
-%% Punto 3 - Control Adaptativo Directo por Dinámica Inversa y Lyapunov
-% Basado en la formulación del Prof. Jorge Iván Sofrony:
-%   Dinámica del error:  e_dot = A*e + B*phi(t)*Theta_tilde
-%   donde e = [theta - theta_d; thetap - thetap_d]
-%         Theta = m_real,  Theta_hat = m_hat,  Theta_tilde = m_hat - m_real
-%         phi(t) = (g*l/J)*cos(theta)
-%   Ecuación de Lyapunov: A'*P + P*A = -Q,  con Q = Q' > 0, P = P' > 0
-%   Ley de adaptación:    m_hat_dot = -Gamma^(-1) * phi(t) * B' * P * e
-
 clear; clc; close all;
 
 %% 1. Parámetros físicos nominales de la planta
@@ -148,10 +139,10 @@ figure('Name', 'Punto 3 - Estimación de Masa y Voltaje', 'Color', 'w');
 subplot(2,1,1);
 plot(t, m_est, 'b-', 'LineWidth', 1.6); hold on;
 yline(m_real, 'r--', 'LineWidth', 1.5);
-grid on;
+grid on; ylim([0, 380]);
 ylabel('Masa [kg]');
-title('Estimación en línea de la masa \hat{m}(t) mediante ley de Lyapunov');
-legend('\hat{m}(t) estimada', 'm_{real} = 300 kg', 'Location', 'best');
+title('Estimación en línea de la masa m_{est}(t) mediante ley de Lyapunov');
+legend('m_{est}(t) estimada', 'm_{real} = 300 kg', 'Location', 'southeast');
 
 subplot(2,1,2);
 plot(t, Va, 'k-', 'LineWidth', 1.3);
