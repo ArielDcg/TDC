@@ -1,0 +1,227 @@
+\documentclass[conference,letterpaper]{IEEEtran}
+\usepackage[spanish,es-nodecimaldot,es-noshorthands,es-tabla]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{float}
+\graphicspath{{Tarea3/Informe/Imagenes/}{Imagenes/}{Tarea3/Informe/}{./}}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black,citecolor=blue!55!black}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\lstdefinestyle{matlab}{language=Matlab,basicstyle=\ttfamily\footnotesize,keywordstyle=\color{blue!60!black},commentstyle=\color{green!40!black},stringstyle=\color{orange!50!black},frame=single,breaklines=true,showstringspaces=false,columns=fullflexible}
+
+\title{%
+    \includegraphics[height=3cm]{LogoUnalpng.eps}\\[0.35em]
+    \textbf{Control por dinámica inversa y control adaptativo directo de un motor DC}\\[0.2em]
+    {\large Avance preliminar: modelamiento, dinámica inversa y planificación de trayectorias}%
+}
+\author{%
+    \IEEEauthorblockN{Samuel David Negrete Lancheros\IEEEauthorrefmark{1},
+        Jesús David Sánchez Cobos\IEEEauthorrefmark{2},\\
+        Leonardo Acevedo Monroy\IEEEauthorrefmark{3},
+        Ariel Giovanni Cárdenas Santisteban\IEEEauthorrefmark{4}}
+    \IEEEauthorblockA{Departamento de Ingeniería Mecánica y Mecatrónica, Facultad de Ingeniería\\
+    Universidad Nacional de Colombia, Sede Bogotá\\
+    Correos: \{\IEEEauthorrefmark{1}snegrete,
+              \IEEEauthorrefmark{2}jdsanchezco,
+              \IEEEauthorrefmark{3}leacevedo,
+              \IEEEauthorrefmark{4}arcardenass\}@unal.edu.co\\
+    \textit{Técnicas de Control (Periodo 2026-II) --- Profesor: Jorge Iván Sofrony Esmeral}\\
+    Informe Tarea 3 (avance hasta el Punto 2) --- Diciembre de 2026}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Este documento recoge el avance preliminar de la Tarea 3 correspondiente al modelamiento matemático, control por dinámica inversa con lazo externo PD y planificación de trayectorias polinómicas de quinto orden para un motor DC de imán permanente sometido a una carga gravitacional en un plano vertical. Se presentan las ecuaciones electromecánicas y su formulación en variables de estado, la ley de control por dinámica inversa que compensa las no linealidades nominales de la planta, las condiciones de estabilidad del error de seguimiento en función de $K_p$ y $K_d$, el cálculo de los coeficientes del polinomio de quinto orden en MATLAB y la implementación preliminar en Simulink para el escenario nominal.
+\end{abstract}
+
+\section{Objetivos}
+\textbf{Objetivo general.} Diseñar, implementar y evaluar estrategias de control por dinámica inversa para un motor DC de imán permanente con carga gravitacional, preparando la base para su posterior extensión adaptativa frente a incertidumbre paramétrica.
+
+\textbf{Objetivos específicos (avance actual).}
+\begin{enumerate}[itemsep=2pt]
+    \item Obtener el modelo dinámico no lineal del motor considerando los efectos eléctricos, mecánicos y gravitacionales, y expresarlo en variables de estado.
+    \item Determinar la ley de control por dinámica inversa con seguimiento PD y establecer sus condiciones de estabilidad en función de $K_p$ y $K_d$.
+    \item Diseñar una trayectoria angular mediante un polinomio de quinto orden con condiciones de contorno suaves en posición, velocidad y aceleración.
+    \item Implementar la planta no lineal y el controlador por dinámica inversa en MATLAB/Simulink para la condición nominal de operación.
+\end{enumerate}
+
+\section{Descripción del sistema}
+Se considera un motor DC de imán permanente que acciona un brazo rígido de longitud $l$, en cuyo extremo se ubica una masa puntual $m$. El movimiento se desarrolla en un plano vertical bajo la acción de la gravedad $g$. La señal de entrada es el voltaje de armadura $V_{in}$, $i_a$ es la corriente de armadura, $\theta$ es la posición angular respecto a la horizontal, $J$ la inercia equivalente, $B$ el coeficiente de fricción viscosa, $k$ la constante electromecánica y $R$ la resistencia de armadura, despreciando la inductancia de armadura ($L \approx 0$).
+
+\begin{table}[H]
+\centering
+\caption{Parámetros nominales reportados del motor DC con carga gravitacional.}
+\label{tab:parametros}
+\begin{tabular}{@{}ccc@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Descripción} & \textbf{Valor reportado} \\
+\midrule
+$k$ & Constante electromecánica & $0.149$ \\
+$J$ & Inercia equivalente & $42.51$ \\
+$B$ & Fricción viscosa & $0.01$ \\
+$R$ & Resistencia de armadura & $6\,\Omega$ \\
+$l$ & Longitud del brazo & $0.05$ \\
+$g$ & Aceleración gravitacional & $9.8$ \\
+$m$ & Masa nominal de la carga & $50$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Punto 1. Modelamiento y control por dinámica inversa}
+
+\subsection{Modelo dinámico no lineal}
+Considerando $L \approx 0$, la malla eléctrica del circuito de armadura satisface la ley de voltajes de Kirchhoff:
+\begin{equation}\label{eq:electrica}
+    V_{in} = R i_a + k\dot{\theta} \quad \Longrightarrow \quad i_a = \frac{V_{in} - k\dot{\theta}}{R}.
+\end{equation}
+Por segunda ley de Newton para rotación, el balance de torques en el eje del motor bajo la acción gravitacional $mgl\cos\theta$ y el par electromagnético $\tau_m = k i_a$ es:
+\begin{equation}\label{eq:mecanica}
+    J\ddot{\theta} + B\dot{\theta} + mgl\cos\theta = k i_a.
+\end{equation}
+Sustituyendo \eqref{eq:electrica} en \eqref{eq:mecanica} se obtiene la ecuación diferencial no lineal de segundo orden del sistema electromecánico:
+\begin{equation}\label{eq:modelo_nolineal}
+    \boxed{J\ddot{\theta} + \left(B + \frac{k^2}{R}\right)\dot{\theta} + mgl\cos\theta = \frac{k}{R}V_{in}.}
+\end{equation}
+
+\subsection{Representación en variables de estado}
+Definiendo el vector de estados $x = \begin{bmatrix} x_1 & x_2 \end{bmatrix}^T = \begin{bmatrix} \theta & \dot{\theta} \end{bmatrix}^T$ y la entrada de control $u = V_{in}$, de \eqref{eq:modelo_nolineal} se obtiene la representación no lineal en espacio de estados:
+\begin{equation}\label{eq:estados}
+\boxed{
+\begin{aligned}
+    \dot{x}_1 &= x_2, \\
+    \dot{x}_2 &= -\frac{BR + k^2}{JR}x_2 - \frac{mgl}{J}\cos(x_1) + \frac{k}{JR}u.
+\end{aligned}}
+\end{equation}
+Para su implementación modular en MATLAB y Simulink (\texttt{ParametrosMotor.m}), la parte lineal del sistema se separa del término no lineal gravitacional $\tau_g(\theta) = mgl\cos\theta$ como un sistema LTI de dos entradas $u_{\text{sim}} = \begin{bmatrix} V_{in} & mgl\cos\theta \end{bmatrix}^T$:
+\begin{equation}\label{eq:ss_simulink}
+\begin{aligned}
+    \dot{x} &= \begin{bmatrix} 0 & 1 \\ 0 & -\dfrac{BR + k^2}{JR} \end{bmatrix} x + \begin{bmatrix} 0 & 0 \\ \dfrac{k}{JR} & -\dfrac{1}{J} \end{bmatrix} \begin{bmatrix} V_{in} \\ mgl\cos\theta \end{bmatrix}, \\
+    y &= \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix} x.
+\end{aligned}
+\end{equation}
+
+\subsection{Ley de control por dinámica inversa y seguimiento PD}
+Para cancelar exactamente las no linealidades y términos disipativos de la planta \eqref{eq:modelo_nolineal}, se propone una entrada auxiliar $a_x$ mediante la ley de control por dinámica inversa:
+\begin{equation}\label{eq:din_inv}
+    \boxed{V_{in} = \frac{R}{k}\left[ J a_x + \left(B + \frac{k^2}{R}\right)\dot{\theta} + mgl\cos\theta \right].}
+\end{equation}
+Al sustituir \eqref{eq:din_inv} en \eqref{eq:modelo_nolineal} con parámetros nominales exactos, la dinámica de la planta se reduce al integrador doble linealizado $\ddot{\theta} = a_x$. A continuación se incorpora la ley de seguimiento proporcional-derivativa (PD) con prealimentación de aceleración deseada:
+\begin{equation}\label{eq:ax_pd}
+    \boxed{a_x = \ddot{\theta}_d - K_p(\theta - \theta_d) - K_d(\dot{\theta} - \dot{\theta}_d).}
+\end{equation}
+
+\subsection{Dinámica del error de seguimiento y estabilidad}
+Definiendo el error de seguimiento como $\tilde{\theta} = \theta - \theta_d$, al igualar $\ddot{\theta} = a_x$ en \eqref{eq:ax_pd} se obtiene:
+\begin{equation}\label{eq:dinamica_error}
+    \ddot{\theta} = \ddot{\theta}_d - K_p(\theta - \theta_d) - K_d(\dot{\theta} - \dot{\theta}_d)
+    \;\Longrightarrow\;
+    \boxed{\ddot{\tilde{\theta}} + K_d\dot{\tilde{\theta}} + K_p\tilde{\theta} = 0.}
+\end{equation}
+En forma de variables de estado para el vector de error $e = \begin{bmatrix} \tilde{\theta} & \dot{\tilde{\theta}} \end{bmatrix}^T$:
+\begin{equation}\label{eq:error_ss}
+    \dot{e} = \underbrace{\begin{bmatrix} 0 & 1 \\ -K_p & -K_d \end{bmatrix}}_{A} e.
+\end{equation}
+El polinomio característico del lazo cerrado es:
+\begin{equation}\label{eq:pol_car}
+    p(s) = \det(sI - A) = s^2 + K_d s + K_p = 0.
+\end{equation}
+Aplicando el criterio de Routh--Hurwitz (o comparando con la forma canónica $s^2 + 2\zeta\omega_n s + \omega_n^2$), todas las raíces de \eqref{eq:pol_car} tienen parte real estrictamente negativa si y solo si:
+\begin{equation}\label{eq:estabilidad_kp_kd}
+    \boxed{K_p > 0 \quad \text{y} \quad K_d > 0.}
+\end{equation}
+Bajo estas condiciones, $A$ es una matriz Hurwitz y el origen $e = 0$ es global y exponencialmente estable cuando se conocen exactamente los parámetros del sistema.
+
+\section{Punto 2. Planificación de trayectorias e implementación en Simulink (avance actual)}
+
+\subsection{Polinomio de quinto orden}
+Se requiere generar una trayectoria angular suave $\theta_d(t)$ mediante un polinomio de quinto orden:
+\begin{equation}\label{eq:pol5}
+    \theta_d(t) = a_5 t^5 + a_4 t^4 + a_3 t^3 + a_2 t^2 + a_1 t + a_0,
+\end{equation}
+sujeto a las seis condiciones de frontera en $t_0 = 0\,\mathrm{s}$ y $t_f = 0.5\,\mathrm{s}$:
+\begin{equation}\label{eq:cond_frontera}
+\begin{aligned}
+    \theta_d(0) &= 0, & \theta_d(0.5) &= \frac{\pi}{6}, \\
+    \dot{\theta}_d(0) &= 0, & \dot{\theta}_d(0.5) &= 0, \\
+    \ddot{\theta}_d(0) &= 0, & \ddot{\theta}_d(0.5) &= 0.
+\end{aligned}
+\end{equation}
+Derivando \eqref{eq:pol5} dos veces y evaluando en $t_0 = 0$ y $t_f = 0.5$, se plantea el sistema lineal $A_{\text{sys}}\,p = b_{\text{sys}}$ implementado en \texttt{Trayectorias.m}:
+\begin{equation}\label{eq:sis_6x6}
+\begin{bmatrix}
+0 & 0 & 0 & 0 & 0 & 1 \\
+t_f^5 & t_f^4 & t_f^3 & t_f^2 & t_f & 1 \\
+0 & 0 & 0 & 0 & 1 & 0 \\
+5t_f^4 & 4t_f^3 & 3t_f^2 & 2t_f & 1 & 0 \\
+0 & 0 & 0 & 2 & 0 & 0 \\
+20t_f^3 & 12t_f^2 & 6t_f & 2 & 0 & 0
+\end{bmatrix}
+\begin{bmatrix} a_5 \\ a_4 \\ a_3 \\ a_2 \\ a_1 \\ a_0 \end{bmatrix}
+=
+\begin{bmatrix} 0 \\ \pi/6 \\ 0 \\ 0 \\ 0 \\ 0 \end{bmatrix}.
+\end{equation}
+Resolviendo \eqref{eq:sis_6x6} se obtienen $a_0 = a_1 = a_2 = 0$ y los coeficientes no nulos:
+\begin{equation}
+    a_3 = \frac{40\pi}{3} \approx 41.8879,\quad
+    a_4 = -40\pi \approx -125.6637,\quad
+    a_5 = 32\pi \approx 100.5310.
+\end{equation}
+Por lo tanto, las expresiones analíticas de posición, velocidad y aceleración deseadas en el intervalo $t \in [0, 0.5]\,\mathrm{s}$ son:
+\begin{align}
+    \theta_d(t) &= 32\pi t^5 - 40\pi t^4 + \frac{40\pi}{3} t^3, \label{eq:pos_des}\\
+    \dot{\theta}_d(t) &= 160\pi t^4 - 160\pi t^3 + 40\pi t^2, \label{eq:vel_des}\\
+    \ddot{\theta}_d(t) &= 640\pi t^3 - 480\pi t^2 + 80\pi t. \label{eq:acc_des}
+\end{align}
+En la Figura~\ref{fig:trayectoria_pol} se muestran las curvas generadas por \texttt{Trayectorias.m} para la posición, velocidad y aceleración angular sobre el horizonte $[0, 0.5]\,\mathrm{s}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{trayectoria_polinomio.eps}
+    \caption{Polinomio de quinto orden $\theta_d(t)$ y sus derivadas primera y segunda generadas mediante \texttt{Trayectorias.m}.}
+    \label{fig:trayectoria_pol}
+\end{figure}
+
+\subsection{Implementación preliminar en MATLAB/Simulink}
+El modelo construido hasta el momento (\texttt{Tarea3.slx} y \texttt{Tarea3\_2023.slx}) utiliza los parámetros de \texttt{ParametrosMotor.m}, donde se fijaron inicialmente ganancias $K_p = 100$ y $K_d = 20$, correspondientes a una dinámica deseada de segundo orden críticamente amortiguada ($\omega_n = 10\,\mathrm{rad/s}$, $\zeta = 1$), con la masa nominal $m = 50\,\mathrm{kg}$ tanto en la planta como en el controlador.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{simulink_punto2.pdf}
+    \caption{Diagrama de bloques actual en Simulink (\texttt{Tarea3.slx}) para el controlador por dinámica inversa con lazo PD.}
+    \label{fig:simulink_p2}
+\end{figure}
+
+Como se aprecia en la Figura~\ref{fig:simulink_p2}, la arquitectura principal consta de:
+\begin{enumerate}[itemsep=2pt]
+    \item Un generador de referencia basado en el bloque \texttt{Repeating Sequence} (señal triangular entre $0$ y $0.5$ con periodo $1\,\mathrm{s}$) conectado a tres bloques \texttt{Polyval} con los vectores de coeficientes $p$, $dp$ y $ddp$.
+    \item El subsistema \texttt{Control PD}, que calcula $a_x$ conforme a \eqref{eq:ax_pd}.
+    \item El subsistema \texttt{Dinámica inversa}, que implementa la ley \eqref{eq:din_inv} multiplicando por $R/k$ el torque requerido.
+    \item El subsistema \texttt{Sistema no lineal con variables de estado}, que integra la representación \eqref{eq:ss_simulink} realimentando $\tau_g = mgl\cos\theta$.
+\end{enumerate}
+
+La Figura~\ref{fig:seguimiento_p2} presenta la respuesta preliminar obtenida al simular el diagrama actual en condiciones nominales. Se observa que, mientras en el primer tramo de subida ($t \in [0, 0.5]\,\mathrm{s}$) la posición sigue adecuadamente el polinomio, en los tramos de retorno de la señal \texttt{Repeating Sequence} ($t \in [0.5, 1]\,\mathrm{s}$, etc.) aparece una desviación significativa en posición y velocidad debido a la forma actual en que se evalúa la referencia periódica, aspecto que será depurado junto con el barrido de ganancias y el análisis de incertidumbre paramétrica en la versión final del informe.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{seguimiento_punto2.eps}
+    \caption{Respuesta preliminar de seguimiento en posición y velocidad obtenida con el modelo actual \texttt{Tarea3.slx} ($K_p=100$, $K_d=20$, $m=50$).}
+    \label{fig:seguimiento_p2}
+\end{figure}
+
+\begin{thebibliography}{9}
+\bibitem{guia_t3}
+Sofrony, J. (2026). \textit{Tarea 3 -- Técnicas de Control: Control por dinámica inversa y control adaptativo directo de un motor DC}. Universidad Nacional de Colombia.
+\bibitem{slotine}
+Slotine, J.-J. E. y Li, W. (1991). \textit{Applied Nonlinear Control}. Prentice Hall.
+\end{thebibliography}
+
+\end{document}
