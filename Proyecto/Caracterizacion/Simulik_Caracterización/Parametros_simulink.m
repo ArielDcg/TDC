@@ -72,7 +72,7 @@ Gcl = feedback(CPID*G,1)
 
 [NumG, DenG] = tfdata(G, 'v');
 GStates = tf2ss(NumG,DenG)
-B = 
+ 
 %controlSystemDesigner(G_exp)
 %controlSystemDesigner(G)
 
