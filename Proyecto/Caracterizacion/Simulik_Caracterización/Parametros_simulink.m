@@ -21,6 +21,9 @@ mu_0 = 0.7; %Frición brazo-Eje experimental (ignorar)
 % kuf_0 = fit_linear(2);
 
 kuf = 9.2568e-04;
+
+Kuf = 9.2568e-04;
+
 kuf_0 = 9.2568e-04;
 
 %==============Exponencial A*exp(b) + C*exp(d)========
@@ -72,7 +75,7 @@ Gcl = feedback(CPID*G,1)
 
 [NumG, DenG] = tfdata(G, 'v');
 GStates = tf2ss(NumG,DenG)
-B = 
+ 
 %controlSystemDesigner(G_exp)
 %controlSystemDesigner(G)
 

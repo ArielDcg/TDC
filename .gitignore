@@ -26,3 +26,17 @@
 /Tarea3/Informe/mainTarea3.synctex.gz
 /Tarea3/Informe/mainTarea3.fdb_latexmk
 
+/Tarea3/Tarea3_2023.slxc
+/Tarea3/Tarea3.slxc
+Proyecto/Control/Hinfinito.asv
+# Archivos generados por PlatformIO
+**/.pio/
+**/.vscode/c_cpp_properties.json
+**/.vscode/launch.json
+**/.vscode/ipch/
+
+# Cache y codigo generado por MATLAB/Simulink
+**/slprj/
+*.slxc
+**/*_ert_rtw/
+**/*_grt_rtw/

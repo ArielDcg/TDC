@@ -1,75 +1,93 @@
 %% Parametros del modelo linealizado (ThetaLin = 50 deg)
 clear; clc; close all;
 
-r = 135.0e-3;            % radio al motor [m]
-lc = 40.67e-3;           % distancia al centro de masa [m]
-I = 3.2 * 382.232e-7;    % inercia brazo [kg*m^2]
-m = 30.00e-3;            % masa brazo [kg]
-g = 9.81;                % gravedad [m/s^2]
+r = 135.0e-3;          % radio al motor [m]
+lc = 40.67e-3;         % distancia al centro de masa [m]
+I = 3.2 * 382.232e-7;  % inercia brazo [kg*m^2]
+m = 30.00e-3;          % masa brazo [kg]
+g = 9.81;              % gravedad [m/s^2]
 ThetaLin = deg2rad(50);
 
-B = 6 * 0.0041;          % friccion viscosa ajustada [N*s/m]
-kuf = 9.2568e-04;        % ganancia lineal PWM -> empuje [N/%PWM]
-Ts = 0.005;              % periodo de muestreo ESP32 [s]
+B = 6*0.0041; %Ajustado para mejor respuesta dinámica
 
-%% Planta de 2 salidas (AS5600 + filtro OSR4 del BMI160 a 200 Hz)
-w_bmi = 2 * pi * 18.4;
-A_p = [0, 1, 0;
-       -lc * g * m * cos(ThetaLin) / I, -B * r^2 / I, 0;
-       0, w_bmi, -w_bmi];
-B_p = [0; r * kuf / I; 0];
-C_p = [1, 0, 0; 0, 0, 1];
-D_p = [0; 0];
+kuf = 9.2568e-04;
+Kuf = 9.2568e-04;
 
-Gdob = ss(A_p, B_p, C_p, D_p);
-Gdob.u = 'u_in';
-Gdob.y = {'th', 'om'};
-
+%% PID
 s = tf('s');
+Kuf_exp = (kuf_a)/(s+kuf_b)+(kuf_c)/(s+kuf_d)
+
+G = kuf*(r/I)/(s^2+s*(B*r^2)/I+(lc*g*m*cos(ThetaLin))/I)
+G_exp = Kuf_exp*(r/I)/(s^2+s*(B*r^2)/I+(lc*g*m*cos(ThetaLin))/I);
+
+%bode(G)
+rlocus(G)
+kp = 94.008;
+
+% Ganancia integral
+rlocus(-G/(s*(-1-kp*G)))
+% hold on
+
+ki = 188.016;
+CPI = (kp+ki/s);
+zpk(feedback(CPI*G,1))
+step(feedback(CPI*G,1))
+rlocus(s*G/(1+(ki/s)*G+kp*G))
+N = 100
+kd = 11.751;
+CPID = (kp+ki/s+N*kd/(1+N/s));
+bode(CPID)
+% hold on
+zpk(feedback(CPID*G,1))
+% step(feedback(CPID*G,1));
+Sys = CPID*G;
+Gcl = feedback(CPID*G,1)
+
+%% H infinito
+Ass = [0 , 1; -lc*g*m*cosd(50)/I , -B*r^2/I];
+Bss = [0;r*kuf/I];
+Css = [1,0;0,1];
+Dss = [0;0];
+
+[GssNum,GssDen] = ss2tf(Ass,Bss,Css,Dss)
+Gdob=[G;G*s]
+
+%controlSystemDesigner(G_exp)
+%controlSystemDesigner(G)
+[NumG, DenG] = tfdata(G, 'v');
+GStates = tf2ss(NumG,DenG)
 
 %% Pesos y sintesis H-infinito
-M1T = 1.50;
-A1T = 1e-4;
-Wb1T = 1.8;
-W1T = tf([1 / M1T, Wb1T], [1, A1T * Wb1T]);
+M1T = 1.5;
+A1T = 0.01;
+Wb1T = 7;
 
-u_max = 400;
-W2 = (1 / u_max) * tf([1 / 60, 1], [1 / 500, 1]);
 
-M3T = 0.04;
-A3T = 1.35;
-Wb3T = 185;
-W3T = tf([1 / M3T, Wb3T], [1, A3T * Wb3T]);
+W1T = tf([1/M1T Wb1T],[1 A1T*Wb1T]);
 
-Wp    = 135 * tf([1, 0], [1, Wb1T]);
-Wn_th = 0.025 * tf([1, 0], [1, 10]);
-Wn_om = tf([6.5, 0.04 * 40], [1, 40]);
+W1 = [W1T,0;0,0];
+%---
+W2 = 0.001*tf(1,1);
+%---
 
-Wp_s = ss(Wp);     Wp_s.u = 'p';    Wp_s.y = 'dp';
-Wn1  = ss(Wn_th);  Wn1.u  = 'n1';   Wn1.y  = 'dn1';
-Wn2  = ss(Wn_om);  Wn2.u  = 'n2';   Wn2.y  = 'dn2';
-W1_s = ss(W1T);    W1_s.u = 'e_th'; W1_s.y = 'z1';
-W2_s = ss(W2);     W2_s.u = 'u';    W2_s.y = 'z2';
-W3_s = ss(W3T);    W3_s.u = 'th';   W3_s.y = 'z3';
+M3T = 0.3;
+A3T = 0.8;
+Wb3T = 2*pi*100;
 
-P = connect(Gdob, Wp_s, Wn1, Wn2, W1_s, W2_s, W3_s, ...
-    sumblk('u_in = u + dp'), sumblk('e_th = r - th'), ...
-    sumblk('v1 = r - th - dn1'), sumblk('v2 = -om - dn2'), ...
-    {'p', 'n1', 'n2', 'r', 'u'}, {'z1', 'z2', 'z3', 'v1', 'v2'});
+W3T = tf([1/M3T Wb3T],[1 A3T*Wb3T]);
 
+W3 = [W3T, 0; 0, tf(1e-5)];
+
+augmented = augw(Gdob, W1, W2, W3);
 ncont = 1;
 nmeas = 2;
-[K_full, sys_CL, gam1, info] = hinfsyn(P, nmeas, ncont);
-gam1
-
-%% Reduccion a orden 4 y verificacion en frecuencia y tiempo
-K1 = balred(K_full, 4, balredOptions('StateElimMethod', 'Truncate'));
+[K1, sys_CL, gam1, info] = hinfsyn(augmented, nmeas, ncont);
 K = tf(K1);
 
-L   = minreal(K1 * Gdob);
-Tth = minreal(Gdob(1) * K1(1, 1) / (1 + L));
-Sth = minreal(1 - Tth);
-KSr = minreal(K1(1, 1) / (1 + L));
+%% Verificacion en frecuencia y tiempo
+Sth = minreal(sys_CL(1, 1) / W1T);   % referencia theta -> error theta
+KSr = minreal(sys_CL(3, 1) / W2);    % referencia theta -> control
+Tth = minreal(sys_CL(4, 1) / W3T);   % referencia theta -> theta
 
 figure(1)
 subplot(2, 2, 1), sigma(Sth, 1 / W1T), grid on, title('S_\theta vs 1/W_1')
@@ -77,10 +95,11 @@ subplot(2, 2, 2), sigma(KSr, 1 / W2),  grid on, title('KS vs 1/W_2')
 subplot(2, 2, 3), sigma(Tth, 1 / W3T), grid on, title('T_\theta vs 1/W_3')
 subplot(2, 2, 4), step(Tth),           grid on, title('Escalón \theta')
 
+L = minreal(K1 * Gdob);   % (1x2)*(2x1) = transferencia escalar de lazo
 figure(2)
 margin(L)
 grid on
 
-%% Discretizacion (para exportar a ESP32: exportar_Hinf_ESP32(K1, Ts, 'zoh', 0.0, 0.0))
+%% Reduccion y discretizacion
 K_min = minreal(K)
-K_discrete = c2d(K1, Ts, 'zoh')
+K_discrete = c2d(K_min, 0.005, 'tustin')
