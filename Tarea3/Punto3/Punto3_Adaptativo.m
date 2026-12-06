@@ -1,5 +1,11 @@
 clear; clc; close all;
 
+scriptDir = fileparts(mfilename('fullpath'));
+if ~isempty(scriptDir)
+    addpath(scriptDir);
+    addpath(fullfile(scriptDir, '..', 'Base'));
+end
+
 %% 1. Parámetros físicos nominales de la planta
 k = 0.149;      % Constante electromecánica
 J = 42.51;      % Inercia equivalente
@@ -64,8 +70,8 @@ Gamma_inv = 5e8;
 Gamma     = 1 / Gamma_inv;
 
 %% 4. Simulación en Simulink (m_real = 300 kg, m_hat(0) = 50 kg)
-mdl = 'Tarea3_Adaptativo';
-if ~exist([mdl '.slx'], 'file') && exist([mdl '_2023.slx'], 'file')
+mdl = 'Modelo_Punto3_Adaptativo';
+if ~exist(fullfile(scriptDir, [mdl '.slx']), 'file') && exist(fullfile(scriptDir, [mdl '_2023.slx']), 'file')
     mdl = [mdl '_2023'];
 end
 

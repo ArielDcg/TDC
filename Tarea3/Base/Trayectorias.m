@@ -57,9 +57,9 @@ grid on;
 % --- Gráfica 3: Segunda derivada P''(x) ---
 subplot(3, 1, 3);
 plot(x_graf, ddy_graf, 'm-', 'LineWidth', 1.5); hold on;
-plot(xdd0, ddy0, 'ro', 'MarkerSize', 7, 'MarkerFaceColor', 'r');
+plot([xdd0, xdd1], [ddy0, ddy1], 'ro', 'MarkerSize', 7, 'MarkerFaceColor', 'r');
 title('Segunda derivada P''''(x)');
 xlabel('x');
 ylabel('P''''(x)');
-legend('Curva P''''(x)', 'Punto f''''(x)', 'Location', 'best');
+legend('Curva P''''(x)', 'Puntos f''''(x)', 'Location', 'best');
 grid on;
