@@ -12,9 +12,10 @@ void motor_begin()
   stopMotor();
 }
 
-int percentToPWM(int percent)
+int percentToPWM(double percent)
 {
-  return map(constrain(percent, 0, 100), 0, 100, 0, 255);
+  const double clamped = constrain(percent, 0.0, 100.0);
+  return constrain(static_cast<int>(lround(clamped * 2.55)), 0, 255);
 }
 
 void setMotorPWM(int pwmValue)

@@ -7,6 +7,6 @@
 #define PWM_FREQUENCY 20000
 
 void motor_begin();
-int percentToPWM(int percent);
+int percentToPWM(double percent);
 void setMotorPWM(int pwmValue);
 void stopMotor();

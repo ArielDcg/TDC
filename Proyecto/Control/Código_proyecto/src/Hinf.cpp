@@ -224,30 +224,24 @@ void Hinf::Run(bool motorHabilitado)
         xn[i] = acc;
     }
 
+    // Los modos dinamicos rapidos siempre evolucionan; el anti-windup condicional
+    // solo congela al estado integrador desacoplado x[0] si empuja hacia la saturacion.
+    for (int i = 1; i < HINF_N; ++i)
+    {
+        x[i] = xn[i];
+    }
+
     if (!sat || !st.antiWindupEnabled)
     {
-        for (int i = 0; i < HINF_N; ++i)
-        {
-            x[i] = xn[i];
-        }
+        x[0] = xn[0];
     }
     else
     {
-        double du_n = 0.0;
-        for (int j = 0; j < HINF_NU; ++j)
+        const double u0_cur = HINF_CD[0] * x[0];
+        const double u0_nxt = HINF_CD[0] * xn[0];
+        if (!((u_uns > U_MAX && u0_nxt > u0_cur) || (u_uns < U_MIN && u0_nxt < u0_cur)))
         {
-            du_n += HINF_DD[j] * e[j];
-        }
-        for (int i = 0; i < HINF_N; ++i)
-        {
-            du_n += HINF_CD[i] * xn[i];
-        }
-        if ((u_uns > U_MAX && du_n < du) || (u_uns < U_MIN && du_n > du))
-        {
-            for (int i = 0; i < HINF_N; ++i)
-            {
-                x[i] = xn[i];
-            }
+            x[0] = xn[0];
         }
     }
 

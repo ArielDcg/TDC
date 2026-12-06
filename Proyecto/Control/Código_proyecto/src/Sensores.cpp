@@ -31,6 +31,7 @@ void Sensors_Setup()
 
     delay(1000);
     Wire.begin(SDA_PIN, SCL_PIN);
+    Wire.setClock(400000);
 
     Serial.println();
     if (!as5600.isConnected())

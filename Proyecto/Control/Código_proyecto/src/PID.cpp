@@ -7,15 +7,16 @@ namespace {
 double Integral = 0;
 double Derivada = 0;
 double Proporcional = 0;
-double Ts = 5;
+constexpr uint32_t PID_TS_US = 5000UL;  // 200 Hz (Ts = 5 ms)
+constexpr double PID_TS_S = 0.005;
 double angle = 0;
 double error = 0;
 double lastError = 0;
 double u = 0;
 double lastu = 0;
-unsigned long last_Samble_time = 0;
+uint32_t lastSampleUs = 0;
 double reference = 60 * ANG_TO_DEG;
-double N = 1e9;
+double N = 150.0;
 double last_Derivada = 0;
 bool firstRun = true;
 
@@ -27,13 +28,15 @@ bool firstRun = true;
 // double Kp = 260.82;
 // double Kd = 118.19;
 
-// double Ki = 188.016;
-// double Kp = 94.008;
-// double Kd = 11.751;
+// Ganancias originales de 278fad1 (mayor margen de fase) + filtro N=150
+double Kp = 94.008;
+double Ki = 188.016;
+double Kd = 11.751;
 
-double Kp = 85.4038;
-double Ki = 179.7975;
-double Kd = 7.853;
+// Ganancias anteriores (menor Kd -> menor margen de fase y oscilacion a ~1.9 Hz)
+// double Kp = 85.4038;
+// double Ki = 179.7975;
+// double Kd = 7.853;
 
 // MUY LENTO
 // double Kp = 12.5952;
@@ -57,52 +60,56 @@ void PID::Reset() {
   u = 0.0;
   lastu = 0.0;
   firstRun = true;
-  last_Samble_time = millis();
+  lastSampleUs = micros();
 }
 
 void PID::Run() {
-  const unsigned long now = millis();
-  if (now - last_Samble_time >= static_cast<unsigned long>(Ts)) {
-    last_Samble_time = now;
+  const uint32_t nowUs = micros();
+  if (static_cast<uint32_t>(nowUs - lastSampleUs) < PID_TS_US) {
+    return;
+  }
+  if (static_cast<uint32_t>(nowUs - lastSampleUs) > 2UL * PID_TS_US) {
+    lastSampleUs = nowUs;
+  } else {
+    lastSampleUs += PID_TS_US;
+  }
 
-    angle = readAngle();
-    reference = trajectory_update(Ts / 1000.0, angle / ANG_TO_DEG);
-    error = reference - angle;
-    if (firstRun) {
-      lastError = error;
-      firstRun = false;
-    }
-
-    Derivada = derivativo(error, lastError, Ts / 1000.0, N, Kd, last_Derivada);
-
-    Proporcional = Kp * error;
-
-    const SystemCommandState st = serial_reader_get_state();
-
-    // Anti-windup por clamping condicional (conmutable desde el menu)
-    const double nextIntegral = Integral + Ki * error * (Ts / 1000.0);
-    const double u_try = Proporcional + nextIntegral + Derivada;
-    if (!st.antiWindupEnabled ||
-        !((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0))) {
-      Integral = nextIntegral;
-    }
-
-    u = Proporcional + Integral + Derivada;
-    lastu = u;
-
-    if (u > 100.0) {
-      u = 100.0;
-    }
-
-    if (u < 0.0) {
-      u = 0.0;
-    }
-
-    setMotorPWM(percentToPWM(u));
+  angle = readAngle();
+  reference = trajectory_update(PID_TS_S, angle / ANG_TO_DEG);
+  error = reference - angle;
+  if (firstRun) {
     lastError = error;
+    firstRun = false;
+  }
 
-    if (st.teleplotEnabled) {
-      sendTeleplotTelemetry(reference, angle, error, u, lastu);
-    }
+  const SystemCommandState st = serial_reader_get_state();
+  Derivada = derivativo(error, lastError, PID_TS_S, N, Kd, last_Derivada);
+
+  Proporcional = Kp * error;
+
+  // Anti-windup por clamping condicional (conmutable desde el menu)
+  const double nextIntegral = Integral + Ki * error * PID_TS_S;
+  const double u_try = Proporcional + nextIntegral + Derivada;
+  if (!st.antiWindupEnabled ||
+      !((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0))) {
+    Integral = nextIntegral;
+  }
+
+  u = Proporcional + Integral + Derivada;
+  lastu = u;
+
+  if (u > 100.0) {
+    u = 100.0;
+  }
+
+  if (u < 0.0) {
+    u = 0.0;
+  }
+
+  setMotorPWM(percentToPWM(u));
+  lastError = error;
+
+  if (st.teleplotEnabled) {
+    sendTeleplotTelemetry(reference, angle, error, u, lastu);
   }
 }

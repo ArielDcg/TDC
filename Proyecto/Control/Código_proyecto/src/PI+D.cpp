@@ -23,7 +23,8 @@ namespace
     double Integral = 0.0;
     double Derivada = 0.0;
     double Proporcional = 0.0;
-    double Ts = 5.0;
+    constexpr uint32_t PI_D_TS_US = 5000UL;  // 200 Hz (Ts = 5 ms)
+    constexpr double PI_D_TS_S = 0.005;
     double angle = 0.0;
     double reference = 0.0;
     double error = 0.0;
@@ -33,7 +34,7 @@ namespace
     double lastu = 0.0;
     double last_Derivada = 0.0;
     double lastOmegaRad = 0.0;
-    unsigned long last_Samble_time = 0;
+    uint32_t lastSampleUs = 0;
 
     double derivativo(double measurement, double lastMeasurement, double TsSec, double N_val, double Kd_val, double &lastDeriv)
     {
@@ -54,72 +55,80 @@ void PI_D::Reset()
     lastAngle = readAngle();
     u = 0.0;
     lastu = 0.0;
-    last_Samble_time = millis();
+    lastSampleUs = micros();
 }
 
 void PI_D::Run(PI_DPreset preset)
 {
-    const unsigned long now = millis();
-    if (now - last_Samble_time >= static_cast<unsigned long>(Ts))
+    const uint32_t nowUs = micros();
+    if (static_cast<uint32_t>(nowUs - lastSampleUs) < PI_D_TS_US)
     {
-        last_Samble_time = now;
+        return;
+    }
+    if (static_cast<uint32_t>(nowUs - lastSampleUs) > 2UL * PI_D_TS_US)
+    {
+        lastSampleUs = nowUs;
+    }
+    else
+    {
+        lastSampleUs += PI_D_TS_US;
+    }
 
-        const PI_DGains& gains =
-            (preset == PI_DPreset::OpcionA) ? GAINS_OPCION_A : GAINS_EQUILIBRADO_172;
+    const PI_DGains& gains =
+        (preset == PI_DPreset::OpcionA) ? GAINS_OPCION_A : GAINS_EQUILIBRADO_172;
 
-        angle = readAngle();
-        reference = trajectory_update(Ts / 1000.0, angle / ANG_TO_DEG);
-        error = reference - angle;
+    angle = readAngle();
+    reference = trajectory_update(PI_D_TS_S, angle / ANG_TO_DEG);
+    error = reference - angle;
 
-        const SystemCommandState st = serial_reader_get_state();
+    const SystemCommandState st = serial_reader_get_state();
 
-        // PI+D: C2 actua sobre la velocidad medida (BMI160 directa o derivada filtrada de AS5600)
-        if (st.pi_dUseBmi)
+    // PI+D: C2 actua sobre la velocidad medida (BMI160 directa o derivada filtrada de AS5600)
+    if (st.pi_dUseBmi)
+    {
+        double omegaRad = lastOmegaRad;
+        if (readGyroRadPerSec(omegaRad))
         {
-            double omegaRad = lastOmegaRad;
-            if (readGyroRadPerSec(omegaRad))
-            {
-                lastOmegaRad = omegaRad;
-            }
-            Derivada = gains.Kd * lastOmegaRad;
-            last_Derivada = Derivada;  // Transferencia suave si se cambia a AS5600 en vivo
+            lastOmegaRad = omegaRad;
         }
-        else
-        {
-            Derivada = derivativo(angle, lastAngle, Ts / 1000.0, gains.N, gains.Kd, last_Derivada);
-        }
+        Derivada = gains.Kd * lastOmegaRad;
+        last_Derivada = Derivada;  // Transferencia suave si se cambia a AS5600 en vivo
+    }
+    else
+    {
+        Derivada = derivativo(angle, lastAngle, PI_D_TS_S, gains.N, gains.Kd, last_Derivada);
+    }
 
-        Proporcional = gains.Kp * error;
+    Proporcional = gains.Kp * error;
 
-        // Anti-windup por clamping condicional (conmutable desde el menu)
-        const double nextIntegral = Integral + gains.Ki * error * (Ts / 1000.0);
-        const double u_try = Proporcional + nextIntegral - Derivada;
-        if (!st.antiWindupEnabled || !((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0)))
-        {
-            Integral = nextIntegral;
-        }
+    // Anti-windup por clamping condicional (conmutable desde el menu)
+    const double nextIntegral = Integral + gains.Ki * error * PI_D_TS_S;
+    const double u_try = Proporcional + nextIntegral - Derivada;
+    if (!st.antiWindupEnabled || !((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0)))
+    {
+        Integral = nextIntegral;
+    }
 
-        u = Proporcional + Integral - Derivada;  // u = uC1 - uC2
-        lastu = u;
+    u = Proporcional + Integral - Derivada;  // u = uC1 - uC2
+    lastu = u;
 
-        if (u > 100.0)
-        {
-            u = 100.0;
-        }
-        if (u < 0.0)
-        {
-            u = 0.0;
-        }
+    if (u > 100.0)
+    {
+        u = 100.0;
+    }
+    if (u < 0.0)
+    {
+        u = 0.0;
+    }
 
-        // Aplicar PWM de inmediato antes de leer BMI160 o imprimir por Serial
-        setMotorPWM(percentToPWM(u));
+    // Aplicar PWM de inmediato antes de leer BMI160 o imprimir por Serial
+    setMotorPWM(percentToPWM(u));
 
-        lastError = error;
-        lastAngle = angle;
+    lastError = error;
+    lastAngle = angle;
 
-        if (st.teleplotEnabled)
-        {
-            sendTeleplotTelemetry(reference, angle, error, u, lastu);
-        }
+    if (st.teleplotEnabled)
+    {
+        sendTeleplotTelemetry(reference, angle, error, u, lastu);
     }
 }
