@@ -1,38 +1,34 @@
-// Coeficientes del controlador H-infinito discreto (espacio de estados) y LUT experimental.
-// Adaptado del flujo de C_Hinf.m del profesor (c2d -> matrices Ad, Bd, Cd, Dd en C).
-// Para actualizar este archivo con un nuevo controlador disenado en MATLAB (1 o 2 sensores,
-// cualquier orden N), ejecutar:
-//   exportar_Hinf_ESP32(K, 0.005)          % ZOH, sin feedforward (ley pura u = C*x + D*e)
-//   exportar_Hinf_ESP32(K, 0.005, 'tustin', 1.0, 1.3333)  % con LUT feedforward
-//
-// Configuracion cargada actualmente (placeholder de Control/Hinfinito.m):
-//   gamma = 3.3395, orden original = 4 -> orden final = 2 (residualizacion DC > 150 rad/s)
-//   Discretizacion Tustin Ts = 5.0 ms, entradas = 2 ([e_theta, e_omega], canal 2 en 0)
+// Coeficientes del controlador H-infinito discreto generados por exportar_Hinf_ESP32.m
+// Orden N = 4 | Entradas nu = 2 (AS5600 + BMI160) | Discretizacion: zoh | Ts = 5.000 ms
 #pragma once
 
 #include <cstdint>
 
-constexpr int HINF_N = 2;              // Orden del controlador (numero de estados x[k])
-constexpr int HINF_NU = 2;             // Entradas medidas: 1 = solo AS5600, 2 = AS5600 + BMI160
+constexpr int HINF_N = 4;
+constexpr int HINF_NU = 2;
 constexpr double HINF_TS_S = 5.000000000000e-03;
 constexpr uint32_t HINF_TS_US = 5000UL;
 
-// Feedforward opcional por tabla experimental (0.0 = ley pura del profesor u = C*x + D*e)
-constexpr double HINF_UFF_GAIN = 1.0;
-constexpr double HINF_TAU_FF_S = 1.333333333333;  // 0.0 = sin filtro de primer orden
+// Feedforward opcional por tabla experimental (0.0 = ley pura u = C*x + D*e)
+constexpr double HINF_UFF_GAIN = 0.000000000000e+00;
+constexpr double HINF_TAU_FF_S = 0.000000000000e+00;
 
 constexpr double HINF_AD[HINF_N][HINF_N] = {
-    {9.652641203023e-01, 2.241870049287e-15},
-    {0.000000000000e+00, 9.962570180911e-01}
+    {9.999991018814e-01, 7.722946034314e-06, 6.547743473999e-04, 1.509415174968e-03},
+    {8.336008921315e-08, 1.000392810649e+00, 7.171393854084e-02, 1.548760857910e-01},
+    {9.693767551756e-08, 2.190151624446e-04, 1.061898307996e+00, 1.843548612040e-01},
+    {-5.085292765522e-07, -1.855897549036e-03, -2.616143974217e-01, 3.076370999413e-01}
 };
 
 constexpr double HINF_BD[HINF_N][HINF_NU] = {
-    {3.712580518457e-01, 0.000000000000e+00},
-    {8.317215608465e-02, 0.000000000000e+00}
+    {-1.279087708010e+00, 4.596546892059e-04},
+    {5.939022627739e-02, 2.367124765468e-02},
+    {6.902014970654e-02, 3.030792174093e-02},
+    {-3.621464552693e-01, -1.489842836846e-01}
 };
 
-constexpr double HINF_CD[HINF_N] = {-1.171160325988e+01, 3.765497012725e+01};
-constexpr double HINF_DD[HINF_NU] = {6.480240264501e+01, 0.000000000000e+00};
+constexpr double HINF_CD[HINF_N] = {-6.937605113788e-01, 2.002038096863e+00, -1.503377854666e+02, -1.301829144874e+02};
+constexpr double HINF_DD[HINF_NU] = {0.000000000000e+00, 0.000000000000e+00};
 
 constexpr int UFF_N = 21;
 constexpr double UFF_ANG_DEG[UFF_N] = {8.173500000000e+00, 1.183860000000e+01, 1.491510000000e+01, 1.852690000000e+01, 2.143670000000e+01, 2.426630000000e+01, 2.724550000000e+01, 3.010250000000e+01, 3.282700000000e+01, 3.537550000000e+01, 3.799490000000e+01, 4.092160000000e+01, 4.372550000000e+01, 4.705670000000e+01, 5.008870000000e+01, 5.341990000000e+01, 5.602120000000e+01, 5.909760000000e+01, 6.397484545455e+01, 6.901769393939e+01, 7.669129880952e+01};

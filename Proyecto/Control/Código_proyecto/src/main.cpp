@@ -38,11 +38,13 @@ void loop() {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
       pidController.Reset();
-    } else if (st.controllerId == 2) {
+    } else if (st.controllerId == 2 || st.controllerId == 6) {
       if (lastController == 0) {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
-      pi_dController.Reset();
+      if (lastController != 2 && lastController != 6) {
+        pi_dController.Reset();
+      }
     } else if (st.controllerId == 3 || st.controllerId == 5) {
       if (lastController == 0) {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
@@ -55,7 +57,9 @@ void loop() {
   if (st.controllerId == 1) {
     pidController.Run();
   } else if (st.controllerId == 2) {
-    pi_dController.Run();
+    pi_dController.Run(PI_DPreset::Equilibrado172);
+  } else if (st.controllerId == 6) {
+    pi_dController.Run(PI_DPreset::OpcionA);
   } else if (st.controllerId == 3) {
     hinfController.Run(true);
   } else if (st.controllerId == 5) {

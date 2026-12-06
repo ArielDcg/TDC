@@ -163,6 +163,15 @@ void processCommandLine(char* line) {
     return;
   }
 
+  if (strcmp(lower, "2a") == 0 || strcmp(lower, "2 a") == 0 ||
+      strcmp(lower, "pi+da") == 0 || strcmp(lower, "pi_da") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 6;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Controlador activo: [2a] PI+D Opcion A (Kp=18, Ki=180, Kd=8, N=80)", true);
+    return;
+  }
+
   if (strcmp(lower, "3") == 0 || strcmp(lower, "hinf") == 0) {
     portENTER_CRITICAL(&valueMux);
     cmdState.controllerId = 3;
@@ -332,6 +341,8 @@ const char* controllerName(int id) {
       return "1: PID";
     case 2:
       return "2: PI+D (Equilibrado-172)";
+    case 6:
+      return "2a: PI+D (Opcion A)";
     case 3:
       return "3: H-infinito";
     case 5:
@@ -375,6 +386,7 @@ void serial_reader_print_menu() {
   serialPort->println(F("    0 / s       -> Detener motor (Standby)"));
   serialPort->println(F("    1           -> Activar PID"));
   serialPort->println(F("    2           -> Activar PI+D (Equilibrado-172)"));
+  serialPort->println(F("    2a          -> Activar PI+D Opcion A (Kp=18, Ki=180, Kd=8, N=80)"));
   serialPort->println(F("    3 / hinf    -> Activar H-infinito"));
   serialPort->println(F("    3s / seco   -> H-infinito EN SECO (motor apagado, validar sensores)"));
   serialPort->println(F("    4           -> MRAC (desactivado por ahora)"));

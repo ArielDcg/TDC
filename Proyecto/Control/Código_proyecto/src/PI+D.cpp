@@ -5,17 +5,20 @@
 
 namespace
 {
-    // PI+D Opcion 1: C1(s) = 40(s+3.75)/s ; C2(s) = 800 s/(s+80)  (N = 80)
-    // double Kp = 40.0;
-    // double Ki = 150.0;
-    // double Kd = 10.0;
-    // double N = 80.0;
+    struct PI_DGains
+    {
+        double Kp;
+        double Ki;
+        double Kd;
+        double N;
+    };
 
+    // PI+D Opcion 1: C1(s) = 40(s+3.75)/s ; C2(s) = 800 s/(s+80)  (N = 80)
     // PI+D Equilibrado-172: C1(s) = 100(s+1.4)/s ; C2(s) = 1400 s/(s+100)
-    double Kp = 100.0;
-    double Ki = 140.0;
-    double Kd = 14.0;
-    double N = 100.0;
+    constexpr PI_DGains GAINS_EQUILIBRADO_172 = {100.0, 140.0, 14.0, 100.0};
+
+    // PI+D Opcion A: C1(s) = 18(s+10)/s ; C2(s) = 640 s/(s+80)  (0..90 deg, max amortiguamiento)
+    constexpr PI_DGains GAINS_OPCION_A = {18.0, 180.0, 8.0, 80.0};
 
     double Integral = 0.0;
     double Derivada = 0.0;
@@ -54,12 +57,15 @@ void PI_D::Reset()
     last_Samble_time = millis();
 }
 
-void PI_D::Run()
+void PI_D::Run(PI_DPreset preset)
 {
     const unsigned long now = millis();
     if (now - last_Samble_time >= static_cast<unsigned long>(Ts))
     {
         last_Samble_time = now;
+
+        const PI_DGains& gains =
+            (preset == PI_DPreset::OpcionA) ? GAINS_OPCION_A : GAINS_EQUILIBRADO_172;
 
         angle = readAngle();
         reference = trajectory_update(Ts / 1000.0, angle / ANG_TO_DEG);
@@ -75,18 +81,18 @@ void PI_D::Run()
             {
                 lastOmegaRad = omegaRad;
             }
-            Derivada = Kd * lastOmegaRad;
+            Derivada = gains.Kd * lastOmegaRad;
             last_Derivada = Derivada;  // Transferencia suave si se cambia a AS5600 en vivo
         }
         else
         {
-            Derivada = derivativo(angle, lastAngle, Ts / 1000.0, N, Kd, last_Derivada);
+            Derivada = derivativo(angle, lastAngle, Ts / 1000.0, gains.N, gains.Kd, last_Derivada);
         }
 
-        Proporcional = Kp * error;
+        Proporcional = gains.Kp * error;
 
         // Anti-windup por clamping condicional (conmutable desde el menu)
-        const double nextIntegral = Integral + Ki * error * (Ts / 1000.0);
+        const double nextIntegral = Integral + gains.Ki * error * (Ts / 1000.0);
         const double u_try = Proporcional + nextIntegral - Derivada;
         if (!st.antiWindupEnabled || !((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0)))
         {
