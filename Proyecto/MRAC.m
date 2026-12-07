@@ -73,9 +73,9 @@ disp(norm(Am'*Plyap + Plyap*Am + Qlyap,'fro'));
 %% 3. Tasas de adaptacion
 % Valores iniciales exploratorios para simulacion
 
-GammaX = diag([100,30]);
+GammaX = diag([1000,300]);
 
-GammaFiltro = 100;
+GammaFiltro = 100000;
 
 %% 4. Condiciones iniciales de las ganancias
 
