@@ -1,5 +1,5 @@
-// Coeficientes del controlador H-infinito discreto generados por Hinfinito.m
-// Orden N = 4 (modal: x[0] integrador desacoplado) | nu = 2 (AS5600 + BMI160) | Tustin Ts = 5.000 ms
+// Coeficientes del controlador H-infinito discreto (generados desde MATLAB)
+// Orden N = 4 (modal: x[0] integrador desacoplado) | nu = 2 (AS5600 + BMI160) | Tustin Ts = 5.0 ms
 #pragma once
 
 #include <cstdint>
@@ -8,10 +8,6 @@ constexpr int HINF_N = 4;
 constexpr int HINF_NU = 2;
 constexpr double HINF_TS_S = 5.000000000000e-03;
 constexpr uint32_t HINF_TS_US = 5000UL;
-
-// Feedforward desactivado (control integral H-inf cubre equilibrio sin exceso)
-constexpr double HINF_UFF_GAIN = 0.0;
-constexpr double HINF_TAU_FF_S = 0.0;
 
 constexpr double HINF_AD[HINF_N][HINF_N] = {
     {9.999965000479e-01, 0.000000000000e+00, 0.000000000000e+00, 0.000000000000e+00},
@@ -29,7 +25,3 @@ constexpr double HINF_BD[HINF_N][HINF_NU] = {
 
 constexpr double HINF_CD[HINF_N] = {1.389118662129e+01, -6.905777751105e+01, -1.304904873250e+01, 2.697325874729e+01};
 constexpr double HINF_DD[HINF_NU] = {6.658546403346e-01, 7.854783436267e+00};
-
-constexpr int UFF_N = 21;
-constexpr double UFF_ANG_DEG[UFF_N] = {8.173500000000e+00, 1.183860000000e+01, 1.491510000000e+01, 1.852690000000e+01, 2.143670000000e+01, 2.426630000000e+01, 2.724550000000e+01, 3.010250000000e+01, 3.282700000000e+01, 3.537550000000e+01, 3.799490000000e+01, 4.092160000000e+01, 4.372550000000e+01, 4.705670000000e+01, 5.008870000000e+01, 5.341990000000e+01, 5.602120000000e+01, 5.909760000000e+01, 6.397484545455e+01, 6.901769393939e+01, 7.669129880952e+01};
-constexpr double UFF_PWM[UFF_N] = {1.000000000000e+01, 1.400000000000e+01, 1.800000000000e+01, 2.200000000000e+01, 2.600000000000e+01, 3.000000000000e+01, 3.400000000000e+01, 3.800000000000e+01, 4.200000000000e+01, 4.600000000000e+01, 5.000000000000e+01, 5.400000000000e+01, 5.800000000000e+01, 6.200000000000e+01, 6.600000000000e+01, 7.000000000000e+01, 7.400000000000e+01, 7.800000000000e+01, 8.200000000000e+01, 8.600000000000e+01, 9.000000000000e+01};
