@@ -142,12 +142,12 @@ Al fijar $m_{\mathrm{nom}} = 50\,\mathrm{kg}$ en el controlador y poner $m_{\mat
 \[
     \ddot{\tilde{\theta}} + K_d\dot{\tilde{\theta}} + K_p\tilde{\theta} = -\frac{\Delta m\,g l\cos\theta}{J}.
 \]
-En equilibrio ($\dot{\tilde{\theta}} = \ddot{\tilde{\theta}} = 0$), el brazo cae por debajo de $\pi/6$ dejando un error estacionario teórico $e_{\theta,\infty} = -\Delta m\,g l\cos(\pi/6)/(J K_p)$. Como muestra la Figura~\ref{fig:p2_masas}, para $100\,\mathrm{kg}$ el error final medido es $-0.00501\,\mathrm{rad}$ (teórico $-0.00499\,\mathrm{rad}$) y el pico de error en velocidad es $0.021\,\mathrm{rad/s}$; para $300\,\mathrm{kg}$ sube a $-0.02531\,\mathrm{rad}$ (teórico $-0.02496\,\mathrm{rad}$) con pico en velocidad de $0.106\,\mathrm{rad/s}$. Un controlador con masa fija no puede anular este error permanente.
+En equilibrio ($\dot{\tilde{\theta}} = \ddot{\tilde{\theta}} = 0$), el brazo cae ligeramente por debajo de $\pi/6$ dejando un error estacionario aproximado por $e_{\theta,\infty} \approx -\Delta m\,g l\cos(\pi/6)/(J K_p)$. Como muestra la Figura~\ref{fig:p2_masas}, en la simulación con $100\,\mathrm{kg}$ el error estacionario llega a $-0.00501\,\mathrm{rad}$ (pico de velocidad de $0.021\,\mathrm{rad/s}$), y con $300\,\mathrm{kg}$ aumenta a $-0.02531\,\mathrm{rad}$ (pico de velocidad de $0.106\,\mathrm{rad/s}$), valores muy cercanos a la expresión analítica ($-0.00499$ y $-0.02496\,\mathrm{rad}$; la ligera diferencia surge porque $\cos\theta$ se evalúa en un ángulo real algo menor que $\pi/6$). Un controlador con masa fija no puede anular este error permanente.
 
 \begin{figure}[!t]
     \centering
     \includegraphics[width=\linewidth]{p2_masas.eps}
-    \caption{Errores de seguimiento con masa real de $50$, $100$ y $300\,\mathrm{kg}$ usando $m_{\mathrm{nom}} = 50\,\mathrm{kg}$. Las líneas punteadas muestran el error estacionario teórico.}
+    \caption{Errores de seguimiento con masa real de $50$, $100$ y $300\,\mathrm{kg}$ usando $m_{\mathrm{nom}} = 50\,\mathrm{kg}$. Las líneas punteadas indican la aproximación analítica en equilibrio.}
     \label{fig:p2_masas}
 \end{figure}
 
@@ -158,14 +158,14 @@ Ahora la masa real es desconocida, así que definimos $\Theta = m$, su estimaci�
 \begin{equation}\label{eq:err_adap}
     \dot{e} = A e + B\,\phi(t)\,\tilde{\Theta}(t), \qquad B = \begin{bmatrix} 0 \\ 1 \end{bmatrix},
 \end{equation}
-donde el regresor es $\phi(t) = \frac{gl\cos\theta(t)}{J}$. Esta ecuación tiene exactamente la estructura vista en clase \cite{apuntes} para aplicar el método directo de Lyapunov.
+donde el regresor es $\phi(t) = \frac{gl\cos\theta(t)}{J}$.
 
 \subsection{Ley de adaptación por Lyapunov y matriz $P$}
 Como $A$ es Hurwitz ($K_p, K_d > 0$), para cualquier matriz simétrica $Q = Q^T \succ 0$ existe una única matriz $P = P^T \succ 0$ que satisface la ecuación de Lyapunov:
 \begin{equation}\label{eq:lyap}
     A^T P + P A = -Q.
 \end{equation}
-Siguiendo el procedimiento de los apuntes de clase \cite{apuntes}, proponemos la función candidata de Lyapunov con peso $\Gamma > 0$:
+Para diseñar la ley de adaptación se propone la función candidata de Lyapunov con peso $\Gamma > 0$:
 \[
     V(e,\tilde{\Theta}) = e^T P e + \tilde{\Theta}^T \Gamma \tilde{\Theta}.
 \]
@@ -187,7 +187,7 @@ Tomando $Q = I_2$, $K_p = 100$ y $K_d = 20$, la función \texttt{lyap(A', Q)} de
 cuyos autovalores $\{0.02524,\; 2.62501\}$ son positivos, confirmando que $P \succ 0$.
 
 \subsection{Implementación y resultados ($m_{\mathrm{real}} = 300\,\mathrm{kg}$)}
-La Figura~\ref{fig:esquema} muestra el lazo adaptativo implementado en \texttt{Modelo\_Punto3\_Adaptativo.slx} y simulado desde \texttt{Punto3\_Adaptativo.m} durante $20\,\mathrm{s}$, partiendo de $\hat{m}(0) = 50\,\mathrm{kg}$ frente a $m_{\mathrm{real}} = 300\,\mathrm{kg}$. Como $\phi \approx 0.01$ y $p_{12} = 0.005$ son números muy pequeños, se fijó $\Gamma^{-1} = 5\times 10^8$ para que el estimador se mueva en pocos segundos sin desestabilizar la integración numérica.
+La Figura~\ref{fig:esquema} muestra el lazo adaptativo implementado en \texttt{Modelo\_Punto3\_Adaptativo.slx} y simulado desde \texttt{Punto3\_Adaptativo.m} durante $20\,\mathrm{s}$, partiendo de $\hat{m}(0) = 50\,\mathrm{kg}$ frente a $m_{\mathrm{real}} = 300\,\mathrm{kg}$. Como no se impone ninguna restricción de energía ni saturación sobre el voltaje del actuador $V_{in}$, y además $\phi \approx 0.01$ y $p_{12} = 0.005$ tienen magnitud pequeña, se eligió una ganancia alta $\Gamma^{-1} = 5\times 10^8$ para que la estimación converja rápidamente a la solución.
 
 \begin{figure}[!t]
 \centering
@@ -221,7 +221,7 @@ La Figura~\ref{fig:esquema} muestra el lazo adaptativo implementado en \texttt{M
 En la Figura~\ref{fig:p3_res} se observa que el brazo sigue casi de inmediato la trayectoria deseada: el mayor rezago en posición es de apenas $-2.36\times 10^{-3}\,\mathrm{rad}$ y el pico en error de velocidad es $0.049\,\mathrm{rad/s}$. Conforme actúa la ley \eqref{eq:adapt_law}, $\hat{m}(t)$ sube rápido desde $50\,\mathrm{kg}$ y alcanza $299.6\,\mathrm{kg}$ a los $20\,\mathrm{s}$, llevando el error final de posición a $-4.1\times 10^{-5}\,\mathrm{rad}$.
 
 \subsection{Convergencia del error y convergencia paramétrica}
-Como $\dot{V} = -e^T Q e \le 0$, $V(t)$ nunca crece ($V(t) \le V(0)$), lo que garantiza estabilidad y prueba que tanto $e(t)$ como $\tilde{\Theta}(t)$ permanecen acotados \cite{apuntes,landau}. Integrando $\dot{V}$ entre $0$ y $t$:
+Como $\dot{V} = -e^T Q e \le 0$, $V(t)$ nunca crece ($V(t) \le V(0)$), lo que garantiza estabilidad y prueba que tanto $e(t)$ como $\tilde{\Theta}(t)$ permanecen acotados \cite{landau}. Integrando $\dot{V}$ entre $0$ y $t$:
 \[
 \begin{aligned}
     V(t) - V(0) &= -\int_0^t e^T(\tau) Q e(\tau)\,d\tau \\
@@ -283,8 +283,6 @@ Al comparar los cuatro casos se notan tres limitaciones de este esquema adaptati
 \begin{thebibliography}{9}
 \bibitem{guia_t3}
 Sofrony, J. (2026). \textit{Tarea 3 -- Técnicas de Control: Control por dinámica inversa y control adaptativo directo de un motor DC}. Universidad Nacional de Colombia.
-\bibitem{apuntes}
-Sofrony, J. (2026). \textit{Apuntes de clase: dinámica inversa y control adaptativo por Lyapunov}. Técnicas de Control, Universidad Nacional de Colombia.
 \bibitem{landau}
 Landau, I. D., Lozano, R., M'Saad, M. y Karimi, A. (2011). \textit{Adaptive Control: Algorithms, Analysis and Applications} (2.\textsuperscript{a} ed.), Cap.~12. Springer.
 \bibitem{slotine}
