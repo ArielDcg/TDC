@@ -9,12 +9,11 @@
 \usepackage{xcolor}
 \usepackage{hyperref}
 \usepackage{enumitem}
-\usepackage{listings}
-\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
 \graphicspath{{Tarea3/Informe/Imagenes/}{Imagenes/}{Tarea3/Informe/}{./}}
 \hypersetup{colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black,citecolor=blue!55!black}
 \newcommand{\norm}[1]{\left\lVert #1\right\rVert}
-\lstdefinestyle{matlab}{language=Matlab,basicstyle=\ttfamily\footnotesize,keywordstyle=\color{blue!60!black},commentstyle=\color{green!40!black},stringstyle=\color{orange!50!black},frame=single,breaklines=true,showstringspaces=false,columns=fullflexible}
 
 \title{%
     \includegraphics[height=3cm]{LogoUnalpng.eps}\\[0.35em]
@@ -40,31 +39,28 @@
 \maketitle
 
 \begin{abstract}
-Se diseñan, implementan y evalúan en MATLAB/Simulink estrategias de control por dinámica inversa y control adaptativo directo para un motor DC de imán permanente sometido a una carga gravitacional variable. Partiendo del modelo no lineal electromecánico y una trayectoria polinómica de quinto orden, se analiza el efecto de las ganancias PD y de la incertidumbre en la masa bajo dinámica inversa nominal. Posteriormente se formula un controlador adaptativo directo basado en Lyapunov para estimar en línea la masa desconocida ($m = 300\,\mathrm{kg}$) y finalmente se evalúa su robustez frente a variaciones simultáneas del $80\%$, $90\%$, $110\%$ y $120\%$ en los parámetros $k, J, g, l, R$.
+En este informe se implementan y evalúan en MATLAB/Simulink controladores por dinámica inversa y control adaptativo directo para un motor DC que acciona un brazo con carga gravitacional. Primero se deduce el modelo no lineal del sistema, la ley de dinámica inversa con seguimiento PD y su condición de estabilidad. Luego se diseña una trayectoria suave de quinto orden para analizar el efecto de las ganancias y los errores que aparecen cuando cambia la masa real. Como una masa desconocida deja un error permanente en dinámica inversa fija, se diseña un estimador en línea mediante el método directo de Lyapunov para una carga de $300\,\mathrm{kg}$. Por último, se prueba qué ocurre cuando todos los parámetros del motor cambian entre el $80\%$ y el $120\%$ de su valor nominal.
 \end{abstract}
 
 \section{Objetivos}
-\textbf{Objetivo general.} Diseñar, implementar y evaluar estrategias de control por dinámica inversa y control adaptativo directo para un motor DC de imán permanente sometido a una carga gravitacional variable.
-
-\textbf{Objetivos específicos.}
-\begin{enumerate}[itemsep=2pt]
-    \item Obtener el modelo dinámico no lineal del motor y expresarlo en variables de estado.
-    \item Determinar la ley de control por dinámica inversa con seguimiento PD y establecer sus condiciones de estabilidad.
-    \item Planificar una trayectoria suave de quinto orden, analizar el efecto de variar $K_p$ y $K_d$, y evaluar la incertidumbre de masa con dinámica inversa fija.
-    \item Diseñar e implementar un controlador adaptativo directo por Lyapunov para estimar una masa real desconocida $m = 300\,\mathrm{kg}$.
-    \item Evaluar la robustez del controlador adaptativo ante variaciones simultáneas del $80\%$, $90\%$, $110\%$ y $120\%$ en los parámetros $k, J, g, l, R$.
+El objetivo general es diseñar, simular y comparar el control por dinámica inversa y el control adaptativo directo sobre un motor DC con carga gravitacional variable \cite{guia_t3}. De forma específica se busca:
+\begin{enumerate}[itemsep=1pt]
+    \item Deducir el modelo no lineal en variables de estado y las condiciones de estabilidad de la dinámica inversa con lazo PD.
+    \item Evaluar el seguimiento de una trayectoria de quinto orden al variar las ganancias $K_p$, $K_d$ y la masa real de la carga.
+    \item Diseñar e implementar un controlador adaptativo por Lyapunov para estimar una masa desconocida de $300\,\mathrm{kg}$ y analizar su convergencia.
+    \item Estudiar las limitaciones del controlador adaptativo cuando los parámetros $k, J, g, l, R$ de la planta varían simultáneamente entre el $80\%$ y el $120\%$.
 \end{enumerate}
 
 \section{Descripción del sistema}
-Se considera un motor DC de imán permanente que acciona un brazo rígido de longitud $l$, en cuyo extremo se ubica una masa puntual $m$. El movimiento se desarrolla en un plano vertical bajo la acción de la gravedad $g$. La señal de entrada es el voltaje de armadura $V_{in}$, $i_a$ es la corriente de armadura, $\theta$ es la posición angular respecto a la horizontal, $J$ la inercia equivalente, $B$ el coeficiente de fricción viscosa, $k$ la constante electromecánica y $R$ la resistencia de armadura, despreciando la inductancia de armadura ($L \approx 0$).
+La planta es un motor DC de imán permanente conectado a un brazo rígido de longitud $l$ con una masa puntual $m$ en el extremo, que gira en un plano vertical bajo gravedad $g$. El voltaje aplicado es $V_{in}$, la corriente es $i_a$, el ángulo medido respecto a la horizontal es $\theta$, la inercia equivalente es $J$, la fricción viscosa es $B$, la constante electromecánica es $k$ y la resistencia de armadura es $R$. Como la inductancia de armadura es muy pequeña, se toma $L \approx 0$. Los valores nominales están en la Tabla~\ref{tab:parametros}.
 
-\begin{table}[H]
+\begin{table}[!t]
 \centering
-\caption{Parámetros nominales reportados del motor DC con carga gravitacional.}
+\caption{Parámetros nominales del motor DC con carga gravitacional.}
 \label{tab:parametros}
 \begin{tabular}{@{}ccc@{}}
 \toprule
-\textbf{Parámetro} & \textbf{Descripción} & \textbf{Valor reportado} \\
+\textbf{Parámetro} & \textbf{Descripción} & \textbf{Valor} \\
 \midrule
 $k$ & Constante electromecánica & $0.149\,\mathrm{N\cdot m/A}$ \\
 $J$ & Inercia equivalente & $42.51\,\mathrm{kg\cdot m^2}$ \\
@@ -79,326 +75,220 @@ $m$ & Masa nominal de la carga & $50\,\mathrm{kg}$ \\
 
 \section{Punto 1. Modelamiento y control por dinámica inversa}
 
-\subsection{Modelo dinámico no lineal}
-Considerando $L \approx 0$, la malla eléctrica del circuito de armadura satisface $V_{in} = R i_a + k\dot{\theta}$, de donde $i_a = (V_{in} - k\dot{\theta})/R$. Por segunda ley de Newton para rotación, el balance de torques en el eje del motor bajo la acción gravitacional $mgl\cos\theta$ y el par electromagnético $\tau_m = k i_a$ es:
+\subsection{Modelo no lineal y variables de estado}
+Con $L \approx 0$, la malla eléctrica del motor cumple $V_{in} = R i_a + k\dot{\theta}$, de modo que $i_a = (V_{in} - k\dot{\theta})/R$. En la parte mecánica, el par electromagnético $k i_a$ equilibra la inercia, la fricción y el par gravitacional $mgl\cos\theta$:
 \[
     J\ddot{\theta} + B\dot{\theta} + mgl\cos\theta = k i_a.
 \]
-Sustituyendo $i_a$ en el balance mecánico se obtiene la ecuación diferencial no lineal de segundo orden del sistema electromecánico:
-\begin{equation}\label{eq:modelo_nolineal}
-    \boxed{J\ddot{\theta} + \left(B + \frac{k^2}{R}\right)\dot{\theta} + mgl\cos\theta = \frac{k}{R}V_{in}.}
+Reemplazando $i_a$ en esta ecuación se obtiene la dinámica completa del sistema:
+\begin{equation}\label{eq:modelo}
+    J\ddot{\theta} + \left(B + \frac{k^2}{R}\right)\dot{\theta} + mgl\cos\theta = \frac{k}{R}V_{in}.
 \end{equation}
-
-\subsection{Representación en variables de estado}
-Definiendo el vector de estados $x = \begin{bmatrix} x_1 & x_2 \end{bmatrix}^T = \begin{bmatrix} \theta & \dot{\theta} \end{bmatrix}^T$ y la entrada de control $u = V_{in}$, de \eqref{eq:modelo_nolineal} se obtiene la representación no lineal en espacio de estados:
+Tomando como estados $x_1 = \theta$ y $x_2 = \dot{\theta}$ y como entrada $u = V_{in}$, la ecuación \eqref{eq:modelo} en espacio de estados queda:
 \[
 \begin{aligned}
     \dot{x}_1 &= x_2, \\
     \dot{x}_2 &= -\frac{BR + k^2}{JR}x_2 - \frac{mgl}{J}\cos(x_1) + \frac{k}{JR}u.
 \end{aligned}
 \]
-Para su implementación modular en MATLAB y Simulink (\texttt{ParametrosMotor.m}), la parte lineal del sistema se separa del término no lineal gravitacional $\tau_g(\theta) = mgl\cos\theta$ como un sistema LTI de dos entradas $u_{\text{sim}} = \begin{bmatrix} V_{in} & mgl\cos\theta \end{bmatrix}^T$:
-\begin{equation}\label{eq:ss_simulink}
-\begin{aligned}
-    \dot{x} &= \begin{bmatrix} 0 & 1 \\ 0 & -\dfrac{BR + k^2}{JR} \end{bmatrix} x + \begin{bmatrix} 0 & 0 \\ \dfrac{k}{JR} & -\dfrac{1}{J} \end{bmatrix} \begin{bmatrix} V_{in} \\ mgl\cos\theta \end{bmatrix}, \\
-    y &= \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix} x.
-\end{aligned}
-\end{equation}
 
-\subsection{Ley de control por dinámica inversa y seguimiento PD}
-Para cancelar exactamente las no linealidades y términos disipativos de la planta \eqref{eq:modelo_nolineal}, se propone una entrada auxiliar $a_x$ mediante la ley de control por dinámica inversa:
+\subsection{Ley de dinámica inversa y estabilidad}
+La idea de la dinámica inversa es cancelar exactamente la fricción, la fuerza contraelectromotriz y el par de gravedad en \eqref{eq:modelo} para que el sistema se comporte como un doble integrador $\ddot{\theta} = a_x$. Despejando $V_{in}$ con una aceleración auxiliar $a_x$ se obtiene:
 \begin{equation}\label{eq:din_inv}
-    \boxed{V_{in} = \frac{R}{k}\left[ J a_x + \left(B + \frac{k^2}{R}\right)\dot{\theta} + mgl\cos\theta \right].}
+    V_{in} = \frac{R}{k}\left[ J a_x + \left(B + \frac{k^2}{R}\right)\dot{\theta} + mgl\cos\theta \right].
 \end{equation}
-Al sustituir \eqref{eq:din_inv} en \eqref{eq:modelo_nolineal} con parámetros nominales exactos, la dinámica de la planta se reduce al integrador doble linealizado $\ddot{\theta} = a_x$. A continuación se incorpora la ley de seguimiento proporcional-derivativa (PD) con prealimentación de aceleración deseada:
-\begin{equation}\label{eq:ax_pd}
-    \boxed{a_x = \ddot{\theta}_d - K_p(\theta - \theta_d) - K_d(\dot{\theta} - \dot{\theta}_d).}
+Si los parámetros de \eqref{eq:din_inv} coinciden con los de la planta \eqref{eq:modelo}, la dinámica se reduce a $\ddot{\theta} = a_x$. Para seguir una trayectoria $\theta_d(t)$ se elige $a_x$ como un controlador PD con la aceleración deseada:
+\begin{equation}\label{eq:pd}
+    a_x = \ddot{\theta}_d - K_p(\theta - \theta_d) - K_d(\dot{\theta} - \dot{\theta}_d).
 \end{equation}
+Definiendo el error de posición $\tilde{\theta} = \theta - \theta_d$ y el vector de error $e = [\,\tilde{\theta}\;\; \dot{\tilde{\theta}}\,]^T$, igualar $\ddot{\theta} = a_x$ en \eqref{eq:pd} da $\ddot{\tilde{\theta}} + K_d\dot{\tilde{\theta}} + K_p\tilde{\theta} = 0$, o en forma matricial:
+\begin{equation}\label{eq:err_nom}
+    \dot{e} = A e, \qquad A = \begin{bmatrix} 0 & 1 \\ -K_p & -K_d \end{bmatrix}.
+\end{equation}
+El polinomio característico de $A$ es $s^2 + K_d s + K_p = 0$. Por Routh--Hurwitz, todas las raíces tienen parte real negativa si y solo si $K_p > 0$ y $K_d > 0$. En ese caso $A$ es Hurwitz y el error tiende a cero exponencialmente cuando se conoce toda la planta.
 
-\subsection{Dinámica del error de seguimiento y estabilidad}
-Definiendo el error de seguimiento como $\tilde{\theta} = \theta - \theta_d$, al igualar $\ddot{\theta} = a_x$ en \eqref{eq:ax_pd} se obtiene $\ddot{\tilde{\theta}} + K_d\dot{\tilde{\theta}} + K_p\tilde{\theta} = 0$. En variables de estado para el vector de error $e = \begin{bmatrix} \tilde{\theta} & \dot{\tilde{\theta}} \end{bmatrix}^T$:
-\begin{equation}\label{eq:error_ss}
-    \dot{e} = \underbrace{\begin{bmatrix} 0 & 1 \\ -K_p & -K_d \end{bmatrix}}_{A} e.
-\end{equation}
-El polinomio característico del lazo cerrado es $p(s) = \det(sI - A) = s^2 + K_d s + K_p = 0$. Aplicando el criterio de Routh--Hurwitz, todas sus raíces tienen parte real estrictamente negativa si y solo si:
-\[
-    K_p > 0 \quad \text{y} \quad K_d > 0.
-\]
-Bajo estas condiciones, $A$ es una matriz Hurwitz y el origen $e = 0$ es global y exponencialmente estable cuando se conocen exactamente los parámetros del sistema.
-
-\section{Punto 2. Planificación de trayectorias y análisis de desempeño}
+\section{Punto 2. Planificación de trayectorias y desempeño}
 
 \subsection{Polinomio de quinto orden}
-Se requiere generar una trayectoria angular suave mediante un polinomio de quinto orden $\theta_d(t) = a_5 t^5 + a_4 t^4 + a_3 t^3 + a_2 t^2 + a_1 t + a_0$, sujeto a las seis condiciones de frontera en $t_0 = 0\,\mathrm{s}$ y $t_f = 0.5\,\mathrm{s}$:
-\[
-\begin{aligned}
-    \theta_d(0) &= 0, & \theta_d(0.5) &= \frac{\pi}{6}, \\
-    \dot{\theta}_d(0) &= 0, & \dot{\theta}_d(0.5) &= 0, \\
-    \ddot{\theta}_d(0) &= 0, & \ddot{\theta}_d(0.5) &= 0.
-\end{aligned}
-\]
-Derivando el polinomio dos veces y evaluando en $t_0 = 0$ y $t_f = 0.5$, se plantea el sistema lineal $A_{\text{sys}}\,p = b_{\text{sys}}$ implementado en \texttt{Trayectorias.m}:
-\begin{equation}\label{eq:sis_6x6}
-\setlength{\arraycolsep}{3pt}
-\footnotesize
-\begin{bmatrix}
-0 & 0 & 0 & 0 & 0 & 1 \\
-t_f^5 & t_f^4 & t_f^3 & t_f^2 & t_f & 1 \\
-0 & 0 & 0 & 0 & 1 & 0 \\
-5t_f^4 & 4t_f^3 & 3t_f^2 & 2t_f & 1 & 0 \\
-0 & 0 & 0 & 2 & 0 & 0 \\
-20t_f^3 & 12t_f^2 & 6t_f & 2 & 0 & 0
-\end{bmatrix}
-\begin{bmatrix} a_5 \\ a_4 \\ a_3 \\ a_2 \\ a_1 \\ a_0 \end{bmatrix}
-=
-\begin{bmatrix} 0 \\ \pi/6 \\ 0 \\ 0 \\ 0 \\ 0 \end{bmatrix}.
-\end{equation}
-Resolviendo \eqref{eq:sis_6x6} se obtienen $a_0 = a_1 = a_2 = 0$ y los coeficientes no nulos:
-\[
-\begin{aligned}
-    a_3 &= \frac{40\pi}{3} \approx 41.8879\,\mathrm{rad/s^3}, \\
-    a_4 &= -40\pi \approx -125.6637\,\mathrm{rad/s^4}, \\
-    a_5 &= 32\pi \approx 100.5310\,\mathrm{rad/s^5}.
-\end{aligned}
-\]
-Por lo tanto, las expresiones analíticas de posición, velocidad y aceleración deseadas en el intervalo $t \in [0, 0.5]\,\mathrm{s}$ son:
+Para llevar el brazo de $\theta_d(0) = 0$ a $\theta_d(0.5) = \pi/6$ en $0.5\,\mathrm{s}$ sin cambios bruscos, se impone que tanto la velocidad como la aceleración arranquen y terminen en cero: $\dot{\theta}_d(0) = \dot{\theta}_d(0.5) = 0$ y $\ddot{\theta}_d(0) = \ddot{\theta}_d(0.5) = 0$. Evaluar un polinomio de grado cinco $\theta_d(t) = \sum_{i=0}^5 a_i t^i$ y sus dos primeras derivadas en $t = 0$ y $t = 0.5$ forma un sistema lineal $6 \times 6$ que se resolvió en MATLAB (\texttt{Trayectorias.m}). El resultado da $a_0 = a_1 = a_2 = 0$ y $a_3 = 40\pi/3$, $a_4 = -40\pi$, $a_5 = 32\pi$, de modo que para $t \in [0, 0.5]\,\mathrm{s}$:
 \begin{align*}
     \theta_d(t) &= 32\pi t^5 - 40\pi t^4 + \frac{40\pi}{3} t^3, \\
     \dot{\theta}_d(t) &= 160\pi t^4 - 160\pi t^3 + 40\pi t^2, \\
     \ddot{\theta}_d(t) &= 640\pi t^3 - 480\pi t^2 + 80\pi t.
 \end{align*}
-En la Figura~\ref{fig:trayectoria_pol} se muestran las curvas generadas por \texttt{Trayectorias.m} para la posición, velocidad y aceleración angular sobre el horizonte $[0, 0.5]\,\mathrm{s}$.
+Para $t > 0.5\,\mathrm{s}$, la posición se mantiene constante en $\pi/6$ con velocidad y aceleración nulas. Se usa grado cinco porque si se aplicara un escalón, el controlador PD pediría una aceleración y un voltaje enormes al instante inicial; con estas seis condiciones de frontera, la transición al reposo en $0.5\,\mathrm{s}$ es continua hasta la segunda derivada.
 
-\begin{figure}[H]
+\begin{figure}[!t]
     \centering
-    \includegraphics[width=\linewidth]{trayectoria_polinomio.eps}
-    \caption{Polinomio de quinto orden $\theta_d(t)$ y sus derivadas primera y segunda generadas mediante \texttt{Trayectorias.m}.}
-    \label{fig:trayectoria_pol}
+    \includegraphics[width=\linewidth]{p2_trayectoria.eps}
+    \caption{Seguimiento nominal con dinámica inversa ($K_p = 100$, $K_d = 20$, $m_{\mathrm{real}} = m_{\mathrm{nom}} = 50\,\mathrm{kg}$).}
+    \label{fig:p2_tray}
 \end{figure}
 
-\subsection{Implementación en MATLAB/Simulink y desempeño nominal}
-El controlador por dinámica inversa con seguimiento PD se implementó en \texttt{Punto2\_DinamicaInversa.m} y \texttt{Modelo\_Punto2\_DinamicaInversa.slx} (Figura~\ref{fig:simulink_p2}) utilizando los parámetros nominales de \texttt{ParametrosMotor.m}. El generador de trayectoria satura el reloj en $[0, 0.5]\,\mathrm{s}$ para mantener $\theta_d = \pi/6$ de ahí en adelante, forzando $\dot{\theta}_d = \ddot{\theta}_d = 0$ para $t > 0.5\,\mathrm{s}$ mediante selectores continuos; además se desacoplaron la masa nominal del controlador ($m_{\text{nom}} = 50\,\mathrm{kg}$) y la masa real de la planta ($m_{\text{real}}$).
+\subsection{Seguimiento nominal y efecto de $K_p$ y $K_d$}
+El lazo completo se implementó en Simulink (\texttt{Modelo\_Punto2\_DinamicaInversa.slx}) separando la masa que usa el controlador ($m_{\mathrm{nom}} = 50\,\mathrm{kg}$) de la masa real en la planta ($m_{\mathrm{real}}$). Cuando $m_{\mathrm{real}} = 50\,\mathrm{kg}$, $K_p = 100$ y $K_d = 20$, la cancelación es exacta y $\theta$ sigue a $\theta_d$ con un error máximo del orden de $10^{-13}\,\mathrm{rad}$, es decir, prácticamente cero (Figura~\ref{fig:p2_tray}).
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{simulink_punto2.eps}
-    \caption{Diagrama de bloques en Simulink (\texttt{Modelo\_Punto2\_DinamicaInversa.slx}) para el controlador por dinámica inversa nominal.}
-    \label{fig:simulink_p2}
-\end{figure}
+Si no hay error inicial ni desajuste en los parámetros, todas las ganancias mantienen el error en cero. Por eso, para ver el efecto de $K_p$ y $K_d$ sobre la dinámica \eqref{eq:err_nom}, se partió con un desfase inicial $\theta(0) = -0.15\,\mathrm{rad}$ y se probaron cuatro combinaciones (Figura~\ref{fig:p2_gan}). Al ser una dinámica de segundo orden con $\omega_n = \sqrt{K_p}$ y $\zeta = K_d/(2\sqrt{K_p})$, subir $K_p$ vuelve más rápida la corrección (con $K_p = 16$ a $t = 2\,\mathrm{s}$ aún queda $-3.7\times 10^{-3}\,\mathrm{rad}$, mientras que con $K_p = 400$ cae casi de inmediato a cero, a costa de un pico mayor de velocidad de $1.10\,\mathrm{rad/s}$). Por su parte, $K_d$ controla las oscilaciones: con $K_d = 6$ ($\zeta = 0.3$) aparece sobreimpulso claro, mientras que $K_d = 2\sqrt{K_p}$ ($\zeta = 1$) lo elimina por completo.
 
-Con ganancias $K_p = 100$ y $K_d = 20$ ($\omega_n = 10\,\mathrm{rad/s}$, $\zeta = 1$) y masa real nominal ($m_{\text{real}} = 50\,\mathrm{kg}$), la cancelación exacta de las no linealidades logra un seguimiento prácticamente perfecto (Figura~\ref{fig:seguimiento_p2}), con errores máximos del orden de $|e_\theta|_{\max} = 3.59\times 10^{-13}\,\mathrm{rad}$ y $|e_{\dot{\theta}}|_{\max} = 4.71\times 10^{-12}\,\mathrm{rad/s}$.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{seguimiento_punto2.eps}
-    \caption{Seguimiento nominal en posición y velocidad angular con dinámica inversa exacta ($K_p=100$, $K_d=20$, $m_{\text{real}}=m_{\text{nom}}=50\,\mathrm{kg}$).}
-    \label{fig:seguimiento_p2}
-\end{figure}
-
-\subsection{Efecto de modificar $K_p$ y $K_d$}
-Para observar la respuesta de la dinámica del error \eqref{eq:error_ss}, se introdujo una desviación inicial $\theta(0) = -0.15\,\mathrm{rad}$ manteniendo parámetros nominales exactos y evaluando cuatro pares $(K_p, K_d)$: sobreamortiguado lento ($16, 10$), subamortiguado ($100, 6$), críticamente amortiguado ($100, 20$) y rápido ($400, 40$). Como muestra la Figura~\ref{fig:p2_ganancias}, aumentar $K_p$ acelera la convergencia al elevar la frecuencia natural $\omega_n = \sqrt{K_p}$, mientras que $K_d$ controla el amortiguamiento ($\zeta = K_d/(2\sqrt{K_p})$): valores bajos de $K_d$ generan sobreimpulso y oscilaciones ($100, 6$), mientras que $K_d = 2\sqrt{K_p}$ elimina las oscilaciones.
-
-\begin{figure}[H]
+\begin{figure}[!t]
     \centering
     \includegraphics[width=\linewidth]{p2_ganancias.eps}
-    \caption{Respuesta angular al variar las ganancias $K_p$ y $K_d$ ante un error inicial $\theta(0) = -0.15\,\mathrm{rad}$.}
-    \label{fig:p2_ganancias}
+    \caption{Efecto de cambiar $K_p$ y $K_d$ sobre los errores de seguimiento ante una condición inicial $\theta(0) = -0.15\,\mathrm{rad}$.}
+    \label{fig:p2_gan}
 \end{figure}
 
-\subsection{Efecto de la incertidumbre en la masa ($m = 100$ y $300\,\mathrm{kg}$)}
-Manteniendo al controlador con $m_{\text{nom}} = 50\,\mathrm{kg}$ ($K_p=100, K_d=20$), se evaluó la planta con $m_{\text{real}} = 100\,\mathrm{kg}$ y $300\,\mathrm{kg}$. Al existir un desajuste $\Delta m = m_{\text{real}} - m_{\text{nom}} > 0$, la cancelación gravitacional es incompleta y la dinámica del error pasa a ser $\ddot{\tilde{\theta}} + K_d\dot{\tilde{\theta}} + K_p\tilde{\theta} = -\frac{\Delta m\,g l\cos\theta}{J}$. Como se aprecia en la Figura~\ref{fig:p2_masas}, durante la maniobra aparece un error transitorio en velocidad ($0.0212\,\mathrm{rad/s}$ para $100\,\mathrm{kg}$ y $0.1060\,\mathrm{rad/s}$ para $300\,\mathrm{kg}$) y en posición permanece un error estacionario proporcional a $\Delta m$: $e_\theta(2\,\mathrm{s}) = -0.00501\,\mathrm{rad}$ para $m_{\text{real}}=100\,\mathrm{kg}$ y $-0.02531\,\mathrm{rad}$ para $m_{\text{real}}=300\,\mathrm{kg}$, en concordancia con la relación estática $e_{\theta,\infty} = -\frac{\Delta m\,gl\cos(\pi/6)}{J K_p}$. Esto evidencia que un controlador por dinámica inversa con parámetros fijos no puede eliminar el error en estado estacionario ante incertidumbre en la carga.
+\subsection{Incertidumbre en la masa ($m = 100$ y $300\,\mathrm{kg}$)}
+Al fijar $m_{\mathrm{nom}} = 50\,\mathrm{kg}$ en el controlador y poner $m_{\mathrm{real}} \in \{100, 300\}\,\mathrm{kg}$ en la planta, aparece un desajuste $\Delta m = m_{\mathrm{real}} - m_{\mathrm{nom}}$ en el término de gravedad. Sustituyendo en \eqref{eq:modelo} y \eqref{eq:err_nom}, la ecuación del error pasa a tener una perturbación persistente:
+\[
+    \ddot{\tilde{\theta}} + K_d\dot{\tilde{\theta}} + K_p\tilde{\theta} = -\frac{\Delta m\,g l\cos\theta}{J}.
+\]
+En equilibrio ($\dot{\tilde{\theta}} = \ddot{\tilde{\theta}} = 0$), el brazo cae por debajo de $\pi/6$ dejando un error estacionario teórico $e_{\theta,\infty} = -\Delta m\,g l\cos(\pi/6)/(J K_p)$. Como muestra la Figura~\ref{fig:p2_masas}, para $100\,\mathrm{kg}$ el error final medido es $-0.00501\,\mathrm{rad}$ (teórico $-0.00499\,\mathrm{rad}$) y el pico de error en velocidad es $0.021\,\mathrm{rad/s}$; para $300\,\mathrm{kg}$ sube a $-0.02531\,\mathrm{rad}$ (teórico $-0.02496\,\mathrm{rad}$) con pico en velocidad de $0.106\,\mathrm{rad/s}$. Un controlador con masa fija no puede anular este error permanente.
 
-\begin{figure}[H]
+\begin{figure}[!t]
     \centering
     \includegraphics[width=\linewidth]{p2_masas.eps}
-    \caption{Errores de posición y velocidad bajo incertidumbre de masa ($m_{\text{nom}}=50\,\mathrm{kg}$, $m_{\text{real}} \in \{50, 100, 300\}\,\mathrm{kg}$).}
+    \caption{Errores de seguimiento con masa real de $50$, $100$ y $300\,\mathrm{kg}$ usando $m_{\mathrm{nom}} = 50\,\mathrm{kg}$. Las líneas punteadas muestran el error estacionario teórico.}
     \label{fig:p2_masas}
 \end{figure}
 
-\section{Punto 3. Diseño del controlador adaptativo}
+\section{Punto 3. Controlador adaptativo directo}
 
-En esta sección se asume que todos los parámetros electromecánicos de la planta ($k, J, B, R, l, g$) son conocidos, mientras que la masa de la carga $m$ es desconocida y constante, por lo cual debe estimarse en línea.
-
-\subsection{Dinámica del error y formulación con regresor}
-Sea $\Theta = m$ el parámetro real desconocido, $\hat{\Theta}(t) = \hat{m}(t)$ su estimación en línea y el error paramétrico definido explícitamente como:
-\[
-    \tilde{\Theta}(t) = \hat{\Theta}(t) - \Theta = \hat{m}(t) - m.
-\]
-Como ahora la masa real es desconocida, en la ley de control por dinámica inversa \eqref{eq:din_inv} se reemplaza la masa fija $m$ por su estimación en línea $\hat{m}(t)$, manteniendo la misma ley PD \eqref{eq:ax_pd} para $a_x$:
-\[
-    V_{in}(t) = \frac{R}{k}\left[ J a_x + \left(B + \frac{k^2}{R}\right)\dot{\theta} + \hat{m}(t)\,g l\cos\theta \right].
-\]
-Al sustituir este voltaje en la planta real \eqref{eq:modelo_nolineal}, los términos de fricción viscosa y fuerza contraelectromotriz se cancelan y resulta $J\ddot{\theta} + mgl\cos\theta = J a_x + \hat{m}(t)gl\cos\theta$. Dividiendo por $J$ y reemplazando $a_x$ desde \eqref{eq:ax_pd} con $\tilde{\theta} = \theta - \theta_d$:
-\[
-    \ddot{\tilde{\theta}} + K_d\dot{\tilde{\theta}} + K_p\tilde{\theta} = \frac{g l\cos\theta(t)}{J}\big(\hat{m}(t) - m\big) = \phi(t)\,\tilde{\Theta}(t),
-\]
-donde el regresor escalar asociado a la masa desconocida es $\phi(t) = \frac{g l\cos\theta(t)}{J}$. En variables de estado, usando el vector de error $e$ y la matriz Hurwitz $A$ ya definidos en \eqref{eq:error_ss}, la dinámica del error queda:
-\begin{equation}\label{eq:error_adap_ss}
-    \boxed{\dot{e} = A e + B\,\phi(t)\,\tilde{\Theta}(t), \qquad B = \begin{bmatrix} 0 \\ 1 \end{bmatrix}.}
+\subsection{Dinámica del error y regresor}
+Ahora la masa real es desconocida, así que definimos $\Theta = m$, su estimación en línea $\hat{\Theta}(t) = \hat{m}(t)$ y el error paramétrico $\tilde{\Theta}(t) = \hat{m}(t) - m$. En la ley de dinámica inversa \eqref{eq:din_inv} simplemente se reemplaza la masa fija $m$ por $\hat{m}(t)$, conservando la misma ley PD \eqref{eq:pd} para $a_x$. Al sustituir este voltaje en la planta \eqref{eq:modelo}, la fricción y la fuerza contraelectromotriz se siguen cancelando y queda $J\ddot{\theta} + mgl\cos\theta = J a_x + \hat{m}gl\cos\theta$. Reordenando con $e = [\,\tilde{\theta}\;\; \dot{\tilde{\theta}}\,]^T$ y la matriz Hurwitz $A$ de \eqref{eq:err_nom}:
+\begin{equation}\label{eq:err_adap}
+    \dot{e} = A e + B\,\phi(t)\,\tilde{\Theta}(t), \qquad B = \begin{bmatrix} 0 \\ 1 \end{bmatrix},
 \end{equation}
+donde el regresor es $\phi(t) = \frac{gl\cos\theta(t)}{J}$. Esta ecuación tiene exactamente la estructura vista en clase \cite{apuntes} para aplicar el método directo de Lyapunov.
 
-\subsection{Ley de adaptación mediante el método directo de Lyapunov}
-Dado que $A$ en \eqref{eq:error_ss} es Hurwitz ($K_p, K_d > 0$), para toda matriz simétrica definida positiva $Q = Q^T \succ 0$ existe una única matriz $P = P^T \succ 0$ que satisface:
-\begin{equation}\label{eq:lyap_p3}
-    \boxed{A^T P + P A = -Q.}
+\subsection{Ley de adaptación por Lyapunov y matriz $P$}
+Como $A$ es Hurwitz ($K_p, K_d > 0$), para cualquier matriz simétrica $Q = Q^T \succ 0$ existe una única matriz $P = P^T \succ 0$ que satisface la ecuación de Lyapunov:
+\begin{equation}\label{eq:lyap}
+    A^T P + P A = -Q.
 \end{equation}
-Con un peso de adaptación $\Gamma > 0$, se propone la función candidata de Lyapunov:
-\begin{equation}\label{eq:V_p3}
+Siguiendo el procedimiento de los apuntes de clase \cite{apuntes}, proponemos la función candidata de Lyapunov con peso $\Gamma > 0$:
+\[
     V(e,\tilde{\Theta}) = e^T P e + \tilde{\Theta}^T \Gamma \tilde{\Theta}.
-\end{equation}
-Suponiendo la masa real constante ($\dot{\Theta} = 0 \Rightarrow \dot{\tilde{\Theta}} = \dot{\hat{\Theta}} = \dot{\hat{m}}$) y derivando \eqref{eq:V_p3} a lo largo de \eqref{eq:error_adap_ss}:
+\]
+Derivando respecto al tiempo a lo largo de \eqref{eq:err_adap} y suponiendo que la masa real es constante ($\dot{\Theta} = 0 \Rightarrow \dot{\tilde{\Theta}} = \dot{\hat{\Theta}}$):
 \begin{align*}
     \dot{V} &= e^T(A^T P + P A)e + 2 e^T P B\,\phi(t)\,\tilde{\Theta} + 2\tilde{\Theta}^T \Gamma \dot{\hat{\Theta}} \\
             &= -e^T Q e + 2\tilde{\Theta}^T\Big(\Gamma \dot{\hat{\Theta}} + \phi^T(t) B^T P e\Big),
 \end{align*}
-donde se usó \eqref{eq:lyap_p3} y la igualdad escalar $e^T P B \phi \tilde{\Theta} = \tilde{\Theta}^T \phi^T B^T P e$. Para cancelar el término cruzado se elige la ley de adaptación:
-\begin{equation}\label{eq:ley_adap_p3}
-\boxed{
-\begin{aligned}
-    \dot{\hat{\Theta}} &= -\Gamma^{-1}\phi^T(t) B^T P e, \\
-    \dot{\hat{m}}(t) &= -\Gamma^{-1}\frac{g l\cos\theta(t)}{J}\,B^T P e(t),
-\end{aligned}}
+donde se sustituyó \eqref{eq:lyap} y se traspuso el término escalar $e^T P B \phi \tilde{\Theta}$. Para anular el término que multiplica a $\tilde{\Theta}$ se escoge la ley de adaptación:
+\begin{equation}\label{eq:adapt_law}
+    \dot{\hat{\Theta}} = -\Gamma^{-1}\phi^T(t) B^T P e \;\Longleftrightarrow\; \dot{\hat{m}} = -\Gamma^{-1}\frac{g l\cos\theta}{J}\,B^T P e,
 \end{equation}
-con lo cual la derivada de Lyapunov se reduce a $\dot{V} = -e^T Q e \le 0$.
+con lo cual $\dot{V} = -e^T Q e \le 0$.
 
-\subsection{Determinación de la matriz $P = P^T \succ 0$}
-Para $Q = \operatorname{diag}(q_1, q_2) \succ 0$, expandir \eqref{eq:lyap_p3} produce la solución simbólica:
-\[
-    p_{12} = \frac{q_1}{2 K_p}, \quad
-    p_{22} = \frac{q_1 + K_p q_2}{2 K_p K_d}, \quad
-    p_{11} = K_d p_{12} + K_p p_{22}.
-\]
-Con $K_p = 100$, $K_d = 20$ y $Q = I_2$, la solución (verificada en MATLAB mediante \texttt{lyap(A', Q)}) es:
+Tomando $Q = I_2$, $K_p = 100$ y $K_d = 20$, la función \texttt{lyap(A', Q)} de MATLAB resuelve \eqref{eq:lyap} y arroja:
 \[
     P = \begin{bmatrix} 2.6250 & 0.0050 \\ 0.0050 & 0.02525 \end{bmatrix}, \qquad B^T P = \begin{bmatrix} 0.0050 & 0.02525 \end{bmatrix},
 \]
-cuyos autovalores son $\lambda(P) = \{0.02524,\; 2.62501\} > 0$, confirmando que $P = P^T \succ 0$.
+cuyos autovalores $\{0.02524,\; 2.62501\}$ son positivos, confirmando que $P \succ 0$.
 
-\subsection{Implementación en MATLAB/Simulink y resultados ($m = 300\,\mathrm{kg}$)}
-El controlador adaptativo se implementó en \texttt{Punto3\_Adaptativo.m} y \texttt{Modelo\_Punto3\_Adaptativo.slx} (Figura~\ref{fig:simulink_p3}), simulando con \texttt{ode45} en $t \in [0, 20]\,\mathrm{s}$. La trayectoria de quinto orden se evalúa saturando el tiempo en $[0, 0.5]\,\mathrm{s}$ y fijando $\dot{\theta}_d = \ddot{\theta}_d = 0$ para $t > 0.5\,\mathrm{s}$. La planta opera con $m_{\text{real}} = 300\,\mathrm{kg}$ y el estimador parte del valor nominal $\hat{m}(0) = 50\,\mathrm{kg}$. Debido a la baja magnitud del regresor ($\phi \approx 0.01$) y de $p_{12} = 0.005$, se eligió $\Gamma^{-1} = 5\times 10^8$ para lograr convergencia en la ventana de $20\,\mathrm{s}$.
+\subsection{Implementación y resultados ($m_{\mathrm{real}} = 300\,\mathrm{kg}$)}
+La Figura~\ref{fig:esquema} muestra el lazo adaptativo implementado en \texttt{Modelo\_Punto3\_Adaptativo.slx} y simulado desde \texttt{Punto3\_Adaptativo.m} durante $20\,\mathrm{s}$, partiendo de $\hat{m}(0) = 50\,\mathrm{kg}$ frente a $m_{\mathrm{real}} = 300\,\mathrm{kg}$. Como $\phi \approx 0.01$ y $p_{12} = 0.005$ son números muy pequeños, se fijó $\Gamma^{-1} = 5\times 10^8$ para que el estimador se mueva en pocos segundos sin desestabilizar la integración numérica.
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{simulink_adaptativo.eps}
-    \caption{Diagrama de bloques en Simulink (\texttt{Modelo\_Punto3\_Adaptativo.slx}) del controlador adaptativo directo por dinámica inversa y Lyapunov.}
-    \label{fig:simulink_p3}
+\begin{figure}[!t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[>=Latex,node distance=9mm and 8mm,
+ blk/.style={draw,rounded corners=2pt,minimum height=9mm,minimum width=15mm,align=center,font=\footnotesize,fill=gray!8}]
+ \node[blk] (tr) {Trayectoria\\quinto orden};
+ \node[blk,right=10mm of tr] (pd) {Ley PD};
+ \node[blk,right=of pd] (di) {Din\'amica\\inversa};
+ \node[blk,right=of di] (pl) {Motor DC\\con carga};
+ \node[blk,below=8mm of di,fill=blue!6] (ad) {Ley de adaptaci\'on\\$\dot{\hat m}=-\Gamma^{-1}\phi B^{T}Pe$};
+ \draw[->] (tr)--node[above,font=\scriptsize]{$\theta_d,\dot\theta_d,\ddot\theta_d$}(pd);
+ \draw[->] (pd)--node[above,font=\scriptsize]{$a_x$}(di);
+ \draw[->] (di)--node[above,font=\scriptsize]{$V_{in}$}(pl);
+ \draw[->] (pl.east)--++(5mm,0) coordinate(o) node[right,font=\scriptsize]{$\theta,\dot\theta$};
+ \draw[->] (o)--++(0,-25mm)-|([xshift=-2.5mm]pd.south);
+ \draw[->] ([xshift=2.5mm]pd.south) |- node[pos=0.75,above,font=\scriptsize]{$e$} (ad.west);
+ \draw[->] (ad)--node[right,font=\scriptsize]{$\hat m$}(di);
+\end{tikzpicture}}
+\caption{Esquema del controlador adaptativo por dinámica inversa (Puntos 3 y 4).}
+\label{fig:esquema}
 \end{figure}
 
-Las Figuras~\ref{fig:adap_seg}, \ref{fig:adap_err} y \ref{fig:adap_masa} presentan la respuesta del sistema. Al inicio del movimiento, el peso extra no compensado genera un pequeño rezago en posición (pico de $-2.36\times 10^{-3}\,\mathrm{rad}$) y un breve transitorio en velocidad; la ley adaptativa \eqref{eq:ley_adap_p3} eleva rápidamente $\hat{m}(t)$ desde $50\,\mathrm{kg}$ hasta acercarse a los $300\,\mathrm{kg}$ reales ($299.61\,\mathrm{kg}$ en $t = 20\,\mathrm{s}$), llevando los errores de seguimiento a valores cercanos a cero ($e_\theta \approx -4.07\times 10^{-5}\,\mathrm{rad}$).
-
-\begin{figure}[H]
+\begin{figure*}[!t]
     \centering
-    \includegraphics[width=\linewidth]{adaptativo_seguimiento.eps}
-    \caption{Seguimiento de posición y velocidad angular con control adaptativo durante el transitorio inicial ($m_{\text{real}} = 300\,\mathrm{kg}$, $\hat{m}(0) = 50\,\mathrm{kg}$).}
-    \label{fig:adap_seg}
-\end{figure}
+    \includegraphics[width=\textwidth]{p3_resultados.eps}
+    \caption{Desempeño del controlador adaptativo directo con $m_{\mathrm{real}} = 300\,\mathrm{kg}$, $\hat{m}(0) = 50\,\mathrm{kg}$ y $\Gamma^{-1} = 5\times 10^8$.}
+    \label{fig:p3_res}
+\end{figure*}
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{adaptativo_errores.eps}
-    \caption{Evolución temporal de los errores de seguimiento en posición $e_\theta(t)$ y velocidad $e_{\dot{\theta}}(t)$ en $[0, 20]\,\mathrm{s}$.}
-    \label{fig:adap_err}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{adaptativo_masa.eps}
-    \caption{Estimación en línea de la masa $\hat{m}(t)$ hacia el valor real $m = 300\,\mathrm{kg}$ y esfuerzo de control $V_{in}(t)$.}
-    \label{fig:adap_masa}
-\end{figure}
+En la Figura~\ref{fig:p3_res} se observa que el brazo sigue casi de inmediato la trayectoria deseada: el mayor rezago en posición es de apenas $-2.36\times 10^{-3}\,\mathrm{rad}$ y el pico en error de velocidad es $0.049\,\mathrm{rad/s}$. Conforme actúa la ley \eqref{eq:adapt_law}, $\hat{m}(t)$ sube rápido desde $50\,\mathrm{kg}$ y alcanza $299.6\,\mathrm{kg}$ a los $20\,\mathrm{s}$, llevando el error final de posición a $-4.1\times 10^{-5}\,\mathrm{rad}$.
 
 \subsection{Convergencia del error y convergencia paramétrica}
-Como $\dot{V} = -e^T Q e \le 0$ y $V(t) \ge 0$, la función de Lyapunov no crece ($V(t) \le V(0)$), lo que demuestra estabilidad y garantiza que tanto el error de seguimiento $e(t)$ como el error paramétrico $\tilde{\Theta}(t)$ permanecen acotados. Integrando $\dot{V}$ entre $0$ y $t$ se tiene:
+Como $\dot{V} = -e^T Q e \le 0$, $V(t)$ nunca crece ($V(t) \le V(0)$), lo que garantiza estabilidad y prueba que tanto $e(t)$ como $\tilde{\Theta}(t)$ permanecen acotados \cite{apuntes,landau}. Integrando $\dot{V}$ entre $0$ y $t$:
 \[
 \begin{aligned}
     V(t) - V(0) &= -\int_0^t e^T(\tau) Q e(\tau)\,d\tau \\
     &\Longrightarrow\; \int_0^\infty e^T Q e\,dt \le V(0) < \infty.
 \end{aligned}
 \]
-Dado que la trayectoria deseada y $\phi(t) = \frac{gl}{J}\cos\theta$ están acotados, de \eqref{eq:error_adap_ss} se deduce que $\dot{e}$ también es acotada (no hay aceleraciones infinitas, es decir, uniformidad). Por el lema de Barbalat \cite{slotine}, esto garantiza que el error de seguimiento converge asintóticamente a cero ($e(t) \to 0$).
+Además, como la trayectoria deseada y $\phi(t)$ son acotados, de \eqref{eq:err_adap} se ve que $\dot{e}$ también es acotado (no hay aceleraciones infinitas, es decir, uniformidad). Por el lema de Barbalat \cite{slotine}, una señal de integral finita con derivada acotada tiende a cero, así que $e(t) \to 0$.
 
-Sin embargo, que $e(t) \to 0$ no implica automáticamente que el parámetro estimado alcance su valor real; para garantizar $\hat{m}(t) \to m$ se requiere que el regresor cumpla la condición de \textbf{excitación persistente}, es decir, que $\int_t^{t+T_0}\phi^2(\tau)\,d\tau$ permanezca estrictamente positivo en el tiempo \cite{slotine,landau}. En este sistema existe un único parámetro desconocido ($m$) y en la posición final $\theta_d = \pi/6$ se tiene $\cos(\pi/6) = \sqrt{3}/2 \ne 0$, por lo cual $\phi(t)$ no se anula y $\hat{m}(t)$ converge al valor real de $300\,\mathrm{kg}$. Por el contrario, si el brazo terminara en posición vertical ($\theta_d = \pm\pi/2$, donde $\cos\theta = 0$) o si se estimaran varios parámetros con una referencia constante, se perdería la excitación persistente y no podría garantizarse convergencia paramétrica.
+Que el error de seguimiento llegue a cero no obliga por sí solo a que el parámetro estimado llegue al real; para eso hace falta excitación persistente en el regresor $\phi(t)$ \cite{landau,slotine}. Aquí hay un único parámetro desconocido ($m$) y al terminar la trayectoria en $\theta_d = \pi/6$, se cumple $\cos(\pi/6) = \sqrt{3}/2 \ne 0$, así que $\phi(t)$ sigue aportando información constante y $\hat{m}(t)$ converge a $300\,\mathrm{kg}$. Si el brazo terminara vertical ($\theta_d = \pm\pi/2$), el par gravitacional desaparecería ($\cos\theta = 0$) y el estimador dejaría de actualizarse.
 
 \section{Punto 4. Robustez frente a incertidumbre paramétrica}
+En este punto el controlador sigue usando los parámetros nominales de la Tabla~\ref{tab:parametros}, mientras que en la planta real los cinco parámetros $k, J, g, l, R$ se multiplican al mismo tiempo por un factor $\alpha \in \{0.80, 0.90, 1.10, 1.20\}$, manteniendo $m_{\mathrm{real}} = 300\,\mathrm{kg}$ y $\hat{m}(0) = 50\,\mathrm{kg}$. El barrido se ejecutó durante $25\,\mathrm{s}$ con \texttt{Punto4\_Robustez.m} y \texttt{Modelo\_Punto4\_Robustez.slx}.
 
-Para evaluar la robustez del controlador adaptativo del Punto 3, se mantuvieron los parámetros nominales ($k, J, B, R, l, g$) en el controlador mientras los parámetros $k, J, g, l, R$ de la planta real variaron simultáneamente mediante un factor $\alpha \in \{0.80, 0.90, 1.10, 1.20\}$ ($m_{\text{real}} = 300\,\mathrm{kg}$, $\hat{m}(0) = 50\,\mathrm{kg}$, $\Gamma^{-1} = 5\times 10^8$). La simulación se ejecutó en \texttt{Punto4\_Robustez.m} y \texttt{Modelo\_Punto4\_Robustez.slx} (Figura~\ref{fig:simulink_p4}) durante $25\,\mathrm{s}$.
-
-\begin{figure}[H]
+\begin{figure*}[!t]
     \centering
-    \includegraphics[width=\linewidth]{simulink_punto4.eps}
-    \caption{Diagrama en Simulink (\texttt{Modelo\_Punto4\_Robustez.slx}) separando el controlador adaptativo nominal de la planta perturbada.}
-    \label{fig:simulink_p4}
-\end{figure}
+    \includegraphics[width=\textwidth]{p4_resultados.eps}
+    \caption{Respuesta del controlador adaptativo nominal frente a variaciones simultáneas del $80\%$, $90\%$, $110\%$ y $120\%$ en $k, J, g, l, R$. Las líneas punteadas en (b) indican los valores de equilibrio $\alpha^2 m_{\mathrm{real}}$.}
+    \label{fig:p4_res}
+\end{figure*}
 
-\subsection{Desempeño, tiempos de establecimiento y estimación}
-Las Figuras~\ref{fig:p4_pos_err}, \ref{fig:p4_masa} y \ref{fig:p4_voltaje} muestran la evolución de posición, errores, masa estimada y voltaje de control en los cuatro escenarios, y la Tabla~\ref{tab:resumen_p4} resume los tiempos de establecimiento al $2\%$ (en posición respecto a $\pi/6$ y en $\hat{m}(t)$ respecto a su valor estacionario) junto con los errores pico.
+La Figura~\ref{fig:p4_res} y la Tabla~\ref{tab:p4} muestran los resultados de los cuatro escenarios. En todos ellos el error máximo de posición se queda por debajo de $5.2\,\mathrm{mrad}$, que ya está dentro de la banda del $2\%$ respecto a $\pi/6 \approx 0.524\,\mathrm{rad}$. Por esa razón el tiempo de establecimiento de posición $t_{s,\theta}\,(2\%)$ da cerca de $0.44\,\mathrm{s}$, es decir, el brazo entra en la banda antes de que acabe la maniobra de $0.5\,\mathrm{s}$. Lo que tarda más en asentarse es la estimación $\hat{m}(t)$, entre $5.55$ y $6.39\,\mathrm{s}$.
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{p4_pos_err.eps}
-    \caption{Posición angular y errores de seguimiento en los escenarios del $80\%$, $90\%$, $110\%$ y $120\%$.}
-    \label{fig:p4_pos_err}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{p4_masa.eps}
-    \caption{Evolución de $\hat{m}(t)$ frente a $m_{\text{real}}=300\,\mathrm{kg}$ y los valores compensatorios $\alpha^2 m_{\text{real}}$.}
-    \label{fig:p4_masa}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{p4_voltaje.eps}
-    \caption{Voltaje de control $V_{in}(t)$ durante el transitorio inicial en los cuatro escenarios.}
-    \label{fig:p4_voltaje}
-\end{figure}
-
-\begin{table}[H]
+\begin{table}[!t]
 \centering
-\caption{Comparación de escenarios frente a incertidumbre paramétrica ($m_{\text{real}} = 300\,\mathrm{kg}$).}
-\label{tab:resumen_p4}
-\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}cccccc@{}}
+\caption{Métricas en los cuatro escenarios de incertidumbre paramétrica.}
+\label{tab:p4}
+\footnotesize
+\begin{tabular}{@{}ccccccc@{}}
 \toprule
-\textbf{Esc.} & $t_{s,\theta}\,(2\%)$ & $\max|e_\theta|$ [mrad] & $\hat{m}(25\,\mathrm{s})$ [kg] & $\alpha^2 m_{\text{real}}$ [kg] & $t_{s,\hat{m}}\,(2\%)$ \\
+\textbf{Esc.} & $t_{s,\theta}$ & $\max|e_\theta|$ & $\max|e_{\dot\theta}|$ & $\hat{m}(25\,\mathrm{s})$ & $\alpha^2 m_{\mathrm{real}}$ & $t_{s,\hat{m}}$ \\
+ & [s] & [mrad] & [rad/s] & [kg] & [kg] & [s] \\
 \midrule
-$80\%$  & $0.441\,\mathrm{s}$ & $2.628$ & $191.92$ & $192$ & $5.55\,\mathrm{s}$ \\
-$90\%$  & $0.442\,\mathrm{s}$ & $2.059$ & $242.88$ & $243$ & $5.95\,\mathrm{s}$ \\
-$110\%$ & $0.437\,\mathrm{s}$ & $3.678$ & $362.80$ & $363$ & $6.31\,\mathrm{s}$ \\
-$120\%$ & $0.434\,\mathrm{s}$ & $5.143$ & $431.75$ & $432$ & $6.39\,\mathrm{s}$ \\
+$80\%$  & $0.441$ & $2.63$ & $0.032$ & $191.9$ & $192$ & $5.55$ \\
+$90\%$  & $0.442$ & $2.06$ & $0.032$ & $242.9$ & $243$ & $5.95$ \\
+$110\%$ & $0.437$ & $3.68$ & $0.068$ & $362.8$ & $363$ & $6.31$ \\
+$120\%$ & $0.434$ & $5.14$ & $0.088$ & $431.8$ & $432$ & $6.39$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Análisis de convergencia compensatoria y limitaciones}
-Como se observa en la Figura~\ref{fig:p4_masa} y en la Tabla~\ref{tab:resumen_p4}, en ninguno de los cuatro escenarios $\hat{m}(t)$ converge al valor físico real de $300\,\mathrm{kg}$. En estado estacionario ($\dot{\theta} = \ddot{\theta} = 0$, $\theta \to \pi/6$), en la planta real el factor $\alpha$ se cancela en la relación $k_{\text{real}}/R_{\text{real}} = (\alpha k)/(\alpha R) = k/R$, pero el par gravitacional real queda escalado a $m_{\text{real}}(\alpha g)(\alpha l)\cos\theta$. Para anular el error de posición, la adaptación ajusta $\hat{m}(t)$ hasta igualar el par gravitacional real con el término nominal del controlador:
+Como se ve en la Figura~\ref{fig:p4_res}(b), $\hat{m}(t)$ no converge en ningún escenario a la masa real de $300\,\mathrm{kg}$. Cuando la planta llega al equilibrio ($\dot{\theta} = \ddot{\theta} = 0$), el factor $\alpha$ se cancela en la ganancia eléctrica $k_{\mathrm{real}}/R_{\mathrm{real}} = (\alpha k)/(\alpha R) = k/R$, pero el par gravitacional real queda escalado por $\alpha g \cdot \alpha l$. Para que el error de posición llegue a cero, el estimador ajusta $\hat{m}$ hasta igualar ambos pares de gravedad:
 \[
-    \hat{m}_\infty\,g l\cos\theta = m_{\text{real}}(\alpha g)(\alpha l)\cos\theta \;\Longrightarrow\; \hat{m}_\infty = \alpha^2 m_{\text{real}},
+    \hat{m}_\infty\,g l\cos\theta = m_{\mathrm{real}}(\alpha g)(\alpha l)\cos\theta \;\Longrightarrow\; \hat{m}_\infty = \alpha^2 m_{\mathrm{real}}.
 \]
-convergiendo exactamente a $192$, $243$, $363$ y $432\,\mathrm{kg}$ para el $80\%$, $90\%$, $110\%$ y $120\%$, respectivamente.
+Así, la estimación converge a $192$, $243$, $363$ y $432\,\mathrm{kg}$ en los escenarios del $80\%$, $90\%$, $110\%$ y $120\%$, respectivamente.
 
-Comparando los escenarios, todos mantienen el tiempo de establecimiento de posición alrededor de $0.43\text{–}0.44\,\mathrm{s}$ (debido a que $|e_\theta|_{\max} \le 5.14\,\mathrm{mrad}$ permanece dentro de la banda del $2\%$ de $\pi/6$), aunque la mayor exigencia ocurre al $120\%$ (mayor pico de error $5.14\,\mathrm{mrad}$, mayor pico de voltaje $+37.29\,\mathrm{kV}$ y mayor tiempo de establecimiento de $\hat{m}$ con $6.39\,\mathrm{s}$). Al $80\%$, al ser menor la inercia real que la nominal, el par aplicado provoca un ligero sobreimpulso positivo transitorio en $e_\theta$.
-
-Finalmente, esta estrategia presenta tres limitaciones principales: (i) al adaptar un único parámetro escalar ($\hat{m}$), la masa estimada absorbe incertidumbres de otros parámetros y pierde su sentido físico; (ii) el desajuste de inercia $(J_{\text{real}} - J)\ddot{\theta}_d$ durante la aceleración inicial no tiene forma $\cos\theta$, por lo que no se compensa con $\hat{m}$ y degrada el transitorio; y (iii) la ley integral pura sin zona muerta ni proyección puede sufrir deriva paramétrica ante ruido o perturbaciones externas \cite{landau}.
+Al comparar los cuatro casos se notan tres limitaciones de este esquema adaptativo:
+(1) al adaptar un solo parámetro, $\hat{m}$ pierde su significado físico porque absorbe los cambios de $g$ y $l$;
+(2) durante la aceleración inicial ($0$ a $0.5\,\mathrm{s}$), el cambio de inercia $J_{\mathrm{real}} = \alpha J$ genera un error proporcional a $\ddot{\theta}_d$ que $\hat{m}$ no puede cancelar, aumentando el error pico al $120\%$ ($5.14\,\mathrm{mrad}$) y causando un ligero sobreimpulso positivo al $80\%$ por tener menor inercia; y
+(3) como la ley integral no tiene zona muerta ni proyección, ante ruido o perturbaciones externas podría derivar sin límite o salirse de valores admisibles \cite{landau}.
 
 \section{Conclusiones}
-\begin{enumerate}[leftmargin=*,itemsep=3pt]
-    \item La dinámica inversa con lazo externo PD linealiza exactamente la planta bajo parámetros nominales siempre que $K_p, K_d > 0$, pero sufre un error estacionario proporcional a la diferencia de masa cuando la carga real difiere de la nominal.
-    \item El controlador adaptativo directo basado en Lyapunov garantiza $e(t) \to 0$ mediante el lema de Barbalat y converge a la masa real ($300\,\mathrm{kg}$) gracias a que $\cos(\pi/6) \ne 0$ aporta excitación persistente al regresor escalar.
-    \item Ante variaciones simultáneas en $k, J, g, l, R$ ($80\%\text{–}120\%$), el controlador conserva la estabilidad de seguimiento, pero $\hat{m}(t)$ converge al valor compensatorio $\alpha^2 m_{\text{real}}$ en lugar de la masa real, mostrando las limitaciones de adaptar un solo parámetro frente a incertidumbres dinámicas en inercia.
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item La dinámica inversa con lazo PD anula el error de seguimiento cuando $K_p, K_d > 0$ y los parámetros son exactos, pero una diferencia en la masa de carga deja un error estacionario proporcional a $\Delta m$.
+    \item El controlador adaptativo por Lyapunov mantiene el error acotado y lo lleva a cero por el lema de Barbalat, logrando estimar $m = 300\,\mathrm{kg}$ porque $\cos(\pi/6) \ne 0$ mantiene excitado el regresor.
+    \item Ante cambios simultáneos del $80\%$ al $120\%$ en $k, J, g, l, R$, el sistema sigue siendo estable en posición, pero $\hat{m}(t)$ converge al valor compensatorio $\alpha^2 m_{\mathrm{real}}$ y no puede corregir los errores transitorios de inercia.
 \end{enumerate}
 
 \begin{thebibliography}{9}
 \bibitem{guia_t3}
 Sofrony, J. (2026). \textit{Tarea 3 -- Técnicas de Control: Control por dinámica inversa y control adaptativo directo de un motor DC}. Universidad Nacional de Colombia.
+\bibitem{apuntes}
+Sofrony, J. (2026). \textit{Apuntes de clase: dinámica inversa y control adaptativo por Lyapunov}. Técnicas de Control, Universidad Nacional de Colombia.
+\bibitem{landau}
+Landau, I. D., Lozano, R., M'Saad, M. y Karimi, A. (2011). \textit{Adaptive Control: Algorithms, Analysis and Applications} (2.\textsuperscript{a} ed.), Cap.~12. Springer.
 \bibitem{slotine}
 Slotine, J.-J. E. y Li, W. (1991). \textit{Applied Nonlinear Control}. Prentice Hall.
-\bibitem{spong}
-Spong, M. W., Hutchinson, S. y Vidyasagar, M. (2006). \textit{Robot Modeling and Control}. John Wiley \& Sons.
-\bibitem{landau}
-Landau, I. D., Lozano, R., M'Saad, M. y Karimi, A. (2011). \textit{Adaptive Control: Algorithms, Analysis and Applications}. Springer.
 \end{thebibliography}
 
 \end{document}
