@@ -4,7 +4,7 @@
 %   B) Efecto de modificar Kp y Kd (Punto 2.4): con error inicial theta(0) = -0.15 rad
 %   C) Incertidumbre en masa (Punto 2.5): m_nom = 50 kg vs m_real = 50, 100, 300 kg
 
-clear; clc; close all;
+clear -except out.thf ; clc; close all;
 
 scriptDir = fileparts(mfilename('fullpath'));
 if ~isempty(scriptDir)
@@ -12,23 +12,24 @@ if ~isempty(scriptDir)
     addpath(fullfile(scriptDir, '..', 'Base'));
 end
 
+
 %% 1. Parámetros nominales y trayectoria de 5to orden (0 -> pi/6 en [0, 0.5] s)
 ParametrosMotor;
 
-t0 = 0;   tf = 0.5;
-th0 = 0;  thf = pi/6;
-A_traj = [t0^5,     t0^4,    t0^3,   t0^2, t0, 1;
-          tf^5,     tf^4,    tf^3,   tf^2, tf, 1;
-          5*t0^4,   4*t0^3,  3*t0^2, 2*t0,  1, 0;
-          5*tf^4,   4*tf^3,  3*tf^2, 2*tf,  1, 0;
-          20*t0^3, 12*t0^2,  6*t0,      2,  0, 0;
-          20*tf^3, 12*tf^2,  6*tf,      2,  0, 0];
-b_traj = [th0; thf; 0; 0; 0; 0];
-p   = linsolve(A_traj, b_traj);
-dp  = polyder(p);
-ddp = polyder(dp);
+% t0 = 0;   tf = 0.5;
+% th0 = 0;  thf = pi/6;
+% A_traj = [t0^5,     t0^4,    t0^3,   t0^2, t0, 1;
+%           tf^5,     tf^4,    tf^3,   tf^2, tf, 1;
+%           5*t0^4,   4*t0^3,  3*t0^2, 2*t0,  1, 0;
+%           5*tf^4,   4*tf^3,  3*tf^2, 2*tf,  1, 0;
+%           20*t0^3, 12*t0^2,  6*t0,      2,  0, 0;
+%           20*tf^3, 12*tf^2,  6*tf,      2,  0, 0];
+% b_traj = [th0; thf; 0; 0; 0; 0];
+% p   = linsolve(A_traj, b_traj);
+% dp  = polyder(p);
+% ddp = polyder(dp);
 
-mdl = 'Modelo_Punto2_DinamicaInversa';
+mdl = 'Modelo_Punto2_DinamicaInversa_2023';
 if ~exist(fullfile(scriptDir, [mdl '.slx']), 'file') && exist(fullfile(scriptDir, [mdl '_2023.slx']), 'file')
     mdl = [mdl '_2023'];
 end
@@ -144,7 +145,7 @@ for idx = 1:length(masas_prueba)
     e2C  = outC.get('e_thetap').Data;
     VaC  = outC.get('Va_out').Data;
 
-    e1_teorico = -(m_real - m_nom) * g * l * cos(thf) / (J * kp);
+    e1_teorico = -(m_real - m_nom) * g * l * cos(out.thf.Data(end)) / (J * kp);
     lbl = sprintf('m_{real} = %d kg', m_real);
 
     if idx == 1
