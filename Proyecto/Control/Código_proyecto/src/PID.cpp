@@ -28,15 +28,10 @@ bool firstRun = true;
 // double Kp = 260.82;
 // double Kd = 118.19;
 
-// PID optimizado (estable 10..150 deg, mayor margen de fase y rapidez)
-double Kp = 100.0;
-double Ki = 80.0;
-double Kd = 16.0;
-
-// Ganancias anteriores de 278fad1 (inestable cerca de 150 deg)
-// double Kp = 94.008;
-// double Ki = 188.016;
-// double Kd = 11.751;
+// Ganancias originales de 278fad1 (mayor margen de fase) + filtro N=150
+double Kp = 94.008;
+double Ki = 188.016;
+double Kd = 11.751;
 
 // Ganancias anteriores (menor Kd -> menor margen de fase y oscilacion a ~1.9 Hz)
 // double Kp = 85.4038;
