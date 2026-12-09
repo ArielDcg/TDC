@@ -60,11 +60,14 @@ for ang = angulos_eval
 end
 
 %% 3. Controlador PID candidato (EDITA ESTOS 4 PARAMETROS PARA ITERAR)
-% --- Baseline actual validado en hardware (278fad1 + N=150, Ts=5 ms) ---
-Kp = 94.008;
-Ki = 188.016;
-Kd = 11.751;
+% --- PID optimizado para maximo margen de fase + rapidez estable en 10..150 deg ---
+Kp = 100.0;
+Ki = 80.0;
+Kd = 16.0;
 N  = 150.0;
+
+% --- Baseline anterior (278fad1 + N=150, inestable a 150 deg) ---
+% Kp = 94.008; Ki = 188.016; Kd = 11.751; N = 150.0;
 
 % --- Referencia historica que oscilaba a ~1.9 Hz (para comparar) ---
 % Kp = 85.4038; Ki = 179.7975; Kd = 7.853; N = 1e9;

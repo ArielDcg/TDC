@@ -24,46 +24,29 @@ Cp = [1, 0, 0; 0, 1, 0];
 Dp = [0; 0];
 
 Gp = ss(Ap, Bp, Cp, Dp);
-Gp.u = 'u_p';
-Gp.y = {'y_th', 'y_om'};
-
 s = tf('s');
 
-%% Pesos y sintesis H-infinito
+%% Pesos y sintesis H-infinito con augw
 M1 = 1.45;
 wb1 = 7.0;
 A1 = 1e-4;
-W1 = tf([1 / M1, wb1], [1, wb1 * A1]);
-
-kdu = 55;
-Wdu = kdu * tf([1, 0], [1, wb1]);
+W1T = tf([1 / M1, wb1], [1, wb1 * A1]);
+W1 = [W1T, 0; 0, 0];
 
 W2 = 0.0050 * tf([1 / 5.0, 1], [1 / 400, 1]) * tf([1 / 12.0, 1], [1 / 400, 1]);
-W3 = tf([1 / 2.0, 35], [1 / 500, 150]);
 
-Wnth = tf([0.0035 / 50, 1e-6], [1 / 500, 1]);
-Wnom = 0.018 * tf([1 / 20, 0.2], [1 / 500, 1]);
+W3T = tf([1 / 2.0, 35], [1 / 500, 150]);
+W3 = [W3T, 0; 0, tf(1e-5)];
 
-W1_ss   = ss(W1);   W1_ss.u   = 'e_th_true'; W1_ss.y   = 'z1';
-W2_ss   = ss(W2);   W2_ss.u   = 'u';         W2_ss.y   = 'z2';
-W3_ss   = ss(W3);   W3_ss.u   = 'y_th';      W3_ss.y   = 'z3';
-Wdu_ss  = ss(Wdu);  Wdu_ss.u  = 'du';        Wdu_ss.y  = 'd_in';
-Wnth_ss = ss(Wnth); Wnth_ss.u = 'n_th';      Wnth_ss.y = 'dn_th';
-Wnom_ss = ss(Wnom); Wnom_ss.u = 'n_om';      Wnom_ss.y = 'dn_om';
-
-P = connect(Gp, W1_ss, W2_ss, W3_ss, Wdu_ss, Wnth_ss, Wnom_ss, ...
-    sumblk('u_p = u + d_in'), sumblk('e_th_true = r - y_th'), ...
-    sumblk('e_th = e_th_true - dn_th'), sumblk('e_om = -y_om - dn_om'), ...
-    {'r', 'du', 'n_th', 'n_om', 'u'}, {'z1', 'z2', 'z3', 'e_th', 'e_om'});
-
-[K_full, sys_CL, gam] = hinfsyn(P, 2, 1);
+augmented = augw(Gp, W1, W2, W3);
+ncont = 1;
+nmeas = 2;
+[K_full, sys_CL, gam, info] = hinfsyn(augmented, nmeas, ncont);
 gam
 
-%% Reduccion modal a orden 4 (x(1) = integrador) y verificacion
+%% Eliminacion de polos ultrarrapidos (> 1000 rad/s) y orden modal (x(1) = integrador)
 Km = modalreal(K_full);
-K_no_fast = modred(Km, abs(eig(Km.A)) > 250, 'MatchDC');
-K_red = balred(K_no_fast, min(4, order(K_no_fast)), balredOptions('StateElimMethod', 'MatchDC'));
-K_mod = canon(K_red, 'modal');
+K_mod = modred(Km, abs(eig(Km.A)) > 1000, 'MatchDC');
 
 nMod = order(K_mod);
 is1x1 = arrayfun(@(k) norm(K_mod.A(k, [1:k-1, k+1:nMod])) < 1e-10 && ...
@@ -75,22 +58,23 @@ perm = [idxSlow, setdiff(1:nMod, idxSlow, 'stable')];
 K1 = ss(K_mod.A(perm, perm), K_mod.B(perm, :), K_mod.C(:, perm), K_mod.D);
 K = tf(K1);
 
+%% Verificacion en frecuencia y tiempo
+Sth = minreal(sys_CL(1, 1) / W1T);   % referencia theta -> error theta
+KSr = minreal(sys_CL(3, 1) / W2);    % referencia theta -> control
+Tth = minreal(sys_CL(4, 1) / W3T);   % referencia theta -> theta
 L   = minreal(K1 * Gp);
-Tth = minreal(Gp(1) * K1(1, 1) / (1 + L));
-Sth = minreal(1 - Tth);
-KSr = minreal(K1(1, 1) / (1 + L));
 
 figure(1)
-subplot(2, 2, 1), sigma(Sth, 1 / W1), grid on, title('S_\theta vs 1/W_1')
-subplot(2, 2, 2), sigma(KSr, 1 / W2), grid on, title('KS vs 1/W_2')
-subplot(2, 2, 3), sigma(Tth, 1 / W3), grid on, title('T_\theta vs 1/W_3')
-subplot(2, 2, 4), step(Tth),          grid on, title('Escalón \theta')
+subplot(2, 2, 1), sigma(Sth, 1 / W1T), grid on, title('S_\theta vs 1/W_1')
+subplot(2, 2, 2), sigma(KSr, 1 / W2),  grid on, title('KS vs 1/W_2')
+subplot(2, 2, 3), sigma(Tth, 1 / W3T), grid on, title('T_\theta vs 1/W_3')
+subplot(2, 2, 4), step(Tth),           grid on, title('Escalón \theta')
 
 figure(2)
 margin(L)
 grid on
 
-%% Discretizacion (para exportar a ESP32: exportar_Hinf_ESP32(K1, Ts, 'tustin', 0.0, 0.0))
+%% Discretizacion (para exportar a ESP32: exportar_Hinf_ESP32(K1, Ts, 'tustin'))
 K_min = minreal(K)
 K_discrete = c2d(K1, Ts, 'tustin')
 [Ad, Bd, Cd, Dd] = ssdata(K_discrete);
