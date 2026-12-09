@@ -26,7 +26,7 @@ B = [0; 1];
 P = lyap(A', eye(2));
 Gamma_inv = 5e8;
 
-mdl = 'Modelo_Punto4_Robustez';
+mdl = 'Modelo_Punto4_Robustez_2023';
 if ~exist([mdl '.slx'], 'file'), mdl = [mdl '_2023']; end
 
 %% 4. Barrido de escenarios (80%, 90%, 110%, 120%)

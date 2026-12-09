@@ -34,7 +34,7 @@ fprintf('Matriz P (autovalores: [%.5f, %.5f]):\n', eig(P));
 disp(P);
 
 %% 4. Simulación en Simulink
-mdl = 'Modelo_Punto3_Adaptativo';
+mdl = 'Modelo_Punto3_Adaptativo_2023';
 if ~exist([mdl '.slx'], 'file'), mdl = [mdl '_2023']; end
 out = sim(mdl, 'StopTime', '20');
 
