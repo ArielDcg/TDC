@@ -154,6 +154,24 @@ void processCommandLine(char* line) {
     return;
   }
 
+  if (strcmp(lower, "1a") == 0 || strcmp(lower, "1 a") == 0 ||
+      strcmp(lower, "pida") == 0 || strcmp(lower, "pid_a") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 7;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Controlador activo: [1a] PID Kp120 (Kp=120, Ki=180, Kd=16, N=180 | 0..165 deg)", true);
+    return;
+  }
+
+  if (strcmp(lower, "1b") == 0 || strcmp(lower, "1 b") == 0 ||
+      strcmp(lower, "pidb") == 0 || strcmp(lower, "pid_b") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 8;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Controlador activo: [1b] PID Kp100 (Kp=100, Ki=90, Kd=16, N=220 | max PM)", true);
+    return;
+  }
+
   if (strcmp(lower, "2") == 0 || strcmp(lower, "pi+d") == 0 ||
       strcmp(lower, "pi_d") == 0) {
     portENTER_CRITICAL(&valueMux);
@@ -190,9 +208,19 @@ void processCommandLine(char* line) {
   }
 
   if (strcmp(lower, "4") == 0 || strcmp(lower, "mrac") == 0) {
-    publishMessage(
-        "[!] Controlador MRAC desactivado temporalmente. Usa 1 (PID), 2 (PI+D), 3 (Hinf), 3s (En seco) o 0 (Parar).",
-        false);
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 4;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Controlador activo: [4] MRAC directo (AS5600 + BMI160)", true);
+    return;
+  }
+
+  if (strcmp(lower, "4s") == 0 || strcmp(lower, "mrac_seco") == 0 ||
+      strcmp(lower, "mrac seco") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 9;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Modo activo: [4s] MRAC EN SECO (motor apagado, validar modelo/sensores)", true);
     return;
   }
 
@@ -339,6 +367,10 @@ const char* controllerName(int id) {
   switch (id) {
     case 1:
       return "1: PID";
+    case 7:
+      return "1a: PID Kp120 (0..165)";
+    case 8:
+      return "1b: PID Kp100 (max PM)";
     case 2:
       return "2: PI+D (Equilibrado-172)";
     case 6:
@@ -347,6 +379,10 @@ const char* controllerName(int id) {
       return "3: H-infinito";
     case 5:
       return "3s: H-inf EN SECO";
+    case 4:
+      return "4: MRAC";
+    case 9:
+      return "4s: MRAC EN SECO";
     default:
       return "0: DETENIDO";
   }
@@ -385,11 +421,14 @@ void serial_reader_print_menu() {
   serialPort->println(F("  [Controladores]"));
   serialPort->println(F("    0 / s       -> Detener motor (Standby)"));
   serialPort->println(F("    1           -> Activar PID"));
+  serialPort->println(F("    1a          -> Activar PID Kp120 (Kp=120, Ki=180, Kd=16, N=180 | 0..165 deg)"));
+  serialPort->println(F("    1b          -> Activar PID Kp100 (Kp=100, Ki=90, Kd=16, N=220 | max PM)"));
   serialPort->println(F("    2           -> Activar PI+D (Equilibrado-172)"));
   serialPort->println(F("    2a          -> Activar PI+D Opcion A (Kp=18, Ki=180, Kd=8, N=80)"));
   serialPort->println(F("    3 / hinf    -> Activar H-infinito"));
   serialPort->println(F("    3s / seco   -> H-infinito EN SECO (motor apagado, validar sensores)"));
-  serialPort->println(F("    4           -> MRAC (desactivado por ahora)"));
+  serialPort->println(F("    4 / mrac    -> Activar MRAC directo (AS5600 + BMI160)"));
+  serialPort->println(F("    4s          -> MRAC EN SECO (motor apagado, validar modelo/sensores)"));
   serialPort->println(F("  [Referencia y Trayectoria]"));
   serialPort->println(F("    r <grados>  -> Cambiar referencia [0..172] (ej: r 90)"));
   serialPort->println(F("    <grados>    -> Atajo rapido para ref >= 5 (ej: 60, 120)"));

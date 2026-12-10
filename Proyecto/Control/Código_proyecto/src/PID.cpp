@@ -4,6 +4,22 @@
 #include "Serial_reader.h"
 
 namespace {
+struct PIDGains {
+  double Kp;
+  double Ki;
+  double Kd;
+  double N;
+};
+
+// [1] PID original de 278fad1 (mayor margen de fase) + filtro N=150
+constexpr PIDGains GAINS_ORIGINAL = {94.008, 188.016, 11.751, 150.0};
+
+// [1a] PID Kp=120: estable 0..165 deg, rapido, pp165=2.1 deg
+constexpr PIDGains GAINS_OPCION_A = {120.0, 180.0, 16.0, 180.0};
+
+// [1b] PID Kp=100: max PM con Kp>=100 (PM_c=37.5 deg en 50 deg, GM=10.5 dB)
+constexpr PIDGains GAINS_OPCION_B = {100.0, 90.0, 16.0, 220.0};
+
 double Integral = 0;
 double Derivada = 0;
 double Proporcional = 0;
@@ -63,7 +79,7 @@ void PID::Reset() {
   lastSampleUs = micros();
 }
 
-void PID::Run() {
+void PID::Run(PIDPreset preset) {
   const uint32_t nowUs = micros();
   if (static_cast<uint32_t>(nowUs - lastSampleUs) < PID_TS_US) {
     return;
@@ -74,6 +90,11 @@ void PID::Run() {
     lastSampleUs += PID_TS_US;
   }
 
+  const PIDGains& gains =
+      (preset == PIDPreset::OpcionA)   ? GAINS_OPCION_A
+      : (preset == PIDPreset::OpcionB) ? GAINS_OPCION_B
+                                       : GAINS_ORIGINAL;
+
   angle = readAngle();
   reference = trajectory_update(PID_TS_S, angle / ANG_TO_DEG);
   error = reference - angle;
@@ -83,12 +104,12 @@ void PID::Run() {
   }
 
   const SystemCommandState st = serial_reader_get_state();
-  Derivada = derivativo(error, lastError, PID_TS_S, N, Kd, last_Derivada);
+  Derivada = derivativo(error, lastError, PID_TS_S, gains.N, gains.Kd, last_Derivada);
 
-  Proporcional = Kp * error;
+  Proporcional = gains.Kp * error;
 
   // Anti-windup por clamping condicional (conmutable desde el menu)
-  const double nextIntegral = Integral + Ki * error * PID_TS_S;
+  const double nextIntegral = Integral + gains.Ki * error * PID_TS_S;
   const double u_try = Proporcional + nextIntegral + Derivada;
   if (!st.antiWindupEnabled ||
       !((u_try > 100.0 && error > 0.0) || (u_try < 0.0 && error < 0.0))) {
