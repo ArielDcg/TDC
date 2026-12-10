@@ -10,8 +10,8 @@ enum TrajectoryMode : uint8_t
 
 struct SystemCommandState
 {
-    int controllerId;          // 0 = Detenido, 1 = PID, 2 = PI+D (Eq-172), 3 = H-inf, 5 = H-inf seco, 6 = PI+D (Opcion A)
-    double targetRefDeg;       // [0.0 .. 172.0] grados
+    int controllerId;          // 0 = Detenido, 1/7/8 = PID, 2/6 = PI+D, 3/5 = H-inf, 4/9 = MRAC
+    double targetRefDeg;       // [0.0 .. 178.0] grados
     TrajectoryMode trajMode;   // TRAJ_STEP o TRAJ_RAMP
     double rampRateDegPerSec;  // velocidad de rampa [deg/s], por defecto 10.0
     bool teleplotEnabled;      // true = enviar datos Teleplot cuando hay control activo
@@ -22,6 +22,7 @@ struct SystemCommandState
 void serial_reader_begin(HardwareSerial& serial = Serial, uint32_t baud = 115200);
 SystemCommandState serial_reader_get_state();
 void serial_reader_process_events();
+void serial_reader_force_stop(const char* reason);
 void serial_reader_print_menu();
 void serial_reader_print_status();
 void trajectory_sync_to_angle(double currentAngleDeg);

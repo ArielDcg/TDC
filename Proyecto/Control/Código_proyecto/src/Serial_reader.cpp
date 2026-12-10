@@ -8,7 +8,7 @@
 
 namespace {
 constexpr double MIN_REF_DEG = 0.0;
-constexpr double MAX_REF_DEG = 172.0;
+constexpr double MAX_REF_DEG = 178.0;
 constexpr double MIN_RAMP_RATE_DEG_S = 0.5;
 constexpr double MAX_RAMP_RATE_DEG_S = 180.0;
 
@@ -86,7 +86,7 @@ void setReferenceAndPublish(double rawVal) {
   char localBuf[128];
   if (wasClamped) {
     snprintf(localBuf, sizeof(localBuf),
-             "[!] Referencia recortada al rango seguro [0..172]: %.1f deg", clamped);
+             "[!] Referencia recortada al rango seguro [0..178]: %.1f deg", clamped);
   } else {
     snprintf(localBuf, sizeof(localBuf), "Referencia objetivo: %.1f deg", clamped);
   }
@@ -430,7 +430,7 @@ void serial_reader_print_menu() {
   serialPort->println(F("    4 / mrac    -> Activar MRAC directo (AS5600 + BMI160)"));
   serialPort->println(F("    4s          -> MRAC EN SECO (motor apagado, validar modelo/sensores)"));
   serialPort->println(F("  [Referencia y Trayectoria]"));
-  serialPort->println(F("    r <grados>  -> Cambiar referencia [0..172] (ej: r 90)"));
+  serialPort->println(F("    r <grados>  -> Cambiar referencia [0..178] (ej: r 90)"));
   serialPort->println(F("    <grados>    -> Atajo rapido para ref >= 5 (ej: 60, 120)"));
   serialPort->println(F("    e           -> Modo Escalon"));
   serialPort->println(F("    t [vel]     -> Modo Rampa [opcional deg/s] (ej: t 10)"));
@@ -488,6 +488,13 @@ void serial_reader_process_events() {
   } else if (showStatus) {
     serial_reader_print_status();
   }
+}
+
+void serial_reader_force_stop(const char* reason) {
+  portENTER_CRITICAL(&valueMux);
+  cmdState.controllerId = 0;
+  portEXIT_CRITICAL(&valueMux);
+  publishMessage(reason, true);
 }
 
 void trajectory_sync_to_angle(double currentAngleDeg) {
