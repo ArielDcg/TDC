@@ -6,21 +6,24 @@
 
 namespace
 {
-    constexpr uint32_t MRAC_TS_US = 5000UL;  // 200 Hz (Ts = 5 ms)
-    constexpr double MRAC_TS_S = 0.005;
+    constexpr uint32_t MRAC_TS_US = 2000UL;  // 500 Hz (Ts = 2 ms, igual que Proyecto/MRAC.m)
+    constexpr double MRAC_TS_S = 0.002;
     constexpr double DEG2RAD = 3.14159265358979323846 / 180.0;
 
     // Punto de linealizacion y equilibrio nominal (Proyecto/MRAC.m)
     constexpr double THETA0_RAD = 50.0 * DEG2RAD;
     constexpr double U0_PWM = (0.030 * 9.81 * 40.67e-3 * 0.766044443118978) / (0.135 * 9.2568e-4); // ~73.37 %PWM
 
-    // Modelo de referencia LQR nominal discretizado por ZOH, Ts = 0.005 s (MRAC_sensores)
-    constexpr double AD11 = 0.999132989598;
-    constexpr double AD12 = 0.00485691142;
-    constexpr double AD21 = -0.343446863;
-    constexpr double AD22 = 0.943026825;
-    constexpr double BD1  = 0.000867010402;
-    constexpr double BD2  = 0.343446863;
+    // Modelo de referencia LQR nominal discretizado por ZOH, Ts = 0.002 s (Proyecto/MRAC_discreto.m)
+    constexpr double AD11 = 0.999859660158;
+    constexpr double AD12 = 0.0019769800627;
+    constexpr double AD21 = -0.139798226231;
+    constexpr double AD22 = 0.977021942994;
+    constexpr double BD1  = 0.000140339842421;
+    constexpr double BD2  = 0.139798226231;
+    // Entrada de deficit de saturacion (uSat - uRaw) al modelo de referencia (anti-windup)
+    constexpr double BDU1 = 2.02767917565e-06;
+    constexpr double BDU2 = 0.00201985371531;
 
     // Ley de adaptacion directa de Lyapunov (Proyecto/MRAC.m y replay_MRAC.m)
     constexpr double GAMMA_X1 = 1000.0;
@@ -133,10 +136,9 @@ void MRAC::Run(bool motorEnabled)
         stopMotor();
     }
 
-    // Actualizacion de ganancias adaptativas (congeladas en saturacion si AW esta activo)
+    // Actualizacion de ganancias adaptativas (Euler + proyeccion). No se congelan
+    // en saturacion: el anti-windup actua sobre el modelo de referencia (abajo).
     const SystemCommandState st = serial_reader_get_state();
-    const bool saturated = (uRaw > 100.0) || (uRaw < 0.0);
-    if (!st.antiWindupEnabled || !saturated)
     {
         const double sigma = muestra.e1 * PB1 + muestra.e2 * PB2;
         k1 = constrain(k1 + MRAC_TS_S * (-GAMMA_X1 * x1 * sigma), K1_MIN, K1_MAX);
@@ -144,9 +146,13 @@ void MRAC::Run(bool motorEnabled)
         kf = constrain(kf + MRAC_TS_S * ( GAMMA_F  * rho * sigma), KF_MIN, KF_MAX);
     }
 
+    // Anti-windup: el modelo de referencia "ve" la misma saturacion que la planta,
+    // asi el error e = xm - x no acumula lo que el actuador no puede entregar.
+    const double deltaU = st.antiWindupEnabled ? (uSat - uRaw) : 0.0;
+
     // Avanzar modelo de referencia a k + 1
-    const double next1 = AD11 * xm1 + AD12 * xm2 + BD1 * rho;
-    const double next2 = AD21 * xm1 + AD22 * xm2 + BD2 * rho;
+    const double next1 = AD11 * xm1 + AD12 * xm2 + BD1 * rho + BDU1 * deltaU;
+    const double next2 = AD21 * xm1 + AD22 * xm2 + BD2 * rho + BDU2 * deltaU;
     xm1 = next1;
     xm2 = next2;
 
