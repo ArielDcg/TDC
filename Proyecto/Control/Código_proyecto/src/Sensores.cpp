@@ -70,7 +70,13 @@ void Sensors_Setup()
 
 float readAngle()
 {
-    return as5600.rawAngle() * AS5600_RAW_TO_RADIANS - ANGLE_OFFSET;
+    float ang = as5600.rawAngle() * AS5600_RAW_TO_RADIANS - ANGLE_OFFSET;
+    // Evita salto de 360->0 del AS5600 cerca de 177 deg (rango continuo [-90, +270] deg)
+    if (ang < -1.57079632679f)
+    {
+        ang += 6.28318530718f;
+    }
+    return ang;
 }
 
 bool readBMI160Registers(uint8_t reg, uint8_t *data, size_t length)

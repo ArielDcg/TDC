@@ -2,6 +2,8 @@
 #include "headers.h"
 
 namespace {
+constexpr double OVER_ANGLE_SHUTOFF_DEG = 180.0;
+constexpr uint32_t SAFETY_CHECK_US = 2000UL;  // Verificacion de seguridad a 500 Hz
 PID pidController;
 PI_D pi_dController;
 Hinf hinfController;
@@ -62,6 +64,29 @@ void loop() {
       mracController.Reset();
     }
     lastController = st.controllerId;
+  }
+
+  // Proteccion de sobre-angulo (> 180 deg): apaga motor y controlador para evitar vuelta completa
+  const bool motorControllerActive =
+      (st.controllerId != 0 && st.controllerId != 5 && st.controllerId != 9);
+  if (motorControllerActive) {
+    static uint32_t lastSafetyUs = 0;
+    const uint32_t nowUs = micros();
+    if (static_cast<uint32_t>(nowUs - lastSafetyUs) >= SAFETY_CHECK_US) {
+      lastSafetyUs = nowUs;
+      const double curAngleDeg = readAngle() / ANG_TO_DEG;
+      if (curAngleDeg > OVER_ANGLE_SHUTOFF_DEG) {
+        stopMotor();
+        pidController.Reset();
+        pi_dController.Reset();
+        hinfController.Reset();
+        mracController.Reset();
+        lastController = 0;
+        serial_reader_force_stop(
+            "[SEGURIDAD] Angulo > 180.0 deg: controlador y motor APAGADOS.");
+        return;
+      }
+    }
   }
 
   if (st.controllerId == 1) {
