@@ -25,6 +25,8 @@ SystemCommandState cmdState = {
     true,       // teleplotEnabled
     true,       // antiWindupEnabled
     false       // pi_dUseBmi (false = derivada AS5600, true = derivada BMI160)
+    true,       // mracAdaptationEnabled: conserva el comportamiento MRAC adaptativo actual
+    1.0         // mracGammaScale: tasas Gamma originales de MATLAB
 };
 bool pendingPrintMenu = false;
 bool pendingPrintStatus = false;
@@ -204,6 +206,38 @@ void processCommandLine(char* line) {
     cmdState.controllerId = 5;
     portEXIT_CRITICAL(&valueMux);
     publishMessage("Modo activo: [3s] H-infinito EN SECO (motor apagado)", true);
+    return;
+  }
+
+  if (strcmp(lower, "mrac adapt on") == 0 || strcmp(lower, "ma on") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.mracAdaptationEnabled = true;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("MRAC: adaptacion ON", true);
+    return;
+  }
+
+  if (strcmp(lower, "mrac adapt off") == 0 || strcmp(lower, "ma off") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.mracAdaptationEnabled = false;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("MRAC: adaptacion OFF (ganancias congeladas)", true);
+    return;
+  }
+
+  if (strncmp(lower, "mrac scale ", 11) == 0 || strncmp(lower, "mg ", 3) == 0) {
+    const char* arg = (strncmp(lower, "mg ", 3) == 0) ? (lower + 3) : (lower + 11);
+    double scale = 0.0;
+    if (!parseStrictDouble(arg, scale) || scale < 0.0 || scale > 1.0) {
+      publishMessage("Uso: mrac scale <0.0..1.0> (ej: mrac scale 0.05)", false);
+      return;
+    }
+    portENTER_CRITICAL(&valueMux);
+    cmdState.mracGammaScale = scale;
+    portEXIT_CRITICAL(&valueMux);
+    char msg[128];
+    snprintf(msg, sizeof(msg), "MRAC: escala Gamma = %.4f", scale);
+    publishMessage(msg, true);
     return;
   }
 
@@ -429,6 +463,8 @@ void serial_reader_print_menu() {
   serialPort->println(F("    3s / seco   -> H-infinito EN SECO (motor apagado, validar sensores)"));
   serialPort->println(F("    4 / mrac    -> Activar MRAC directo (AS5600 + BMI160)"));
   serialPort->println(F("    4s          -> MRAC EN SECO (motor apagado, validar modelo/sensores)"));
+  serialPort->println(F("    ma on/off   -> Activar/desactivar adaptacion MRAC"));
+  serialPort->println(F("    mrac scale X-> Escala Gamma MRAC [0..1] (ej: mrac scale 0.05)"));
   serialPort->println(F("  [Referencia y Trayectoria]"));
   serialPort->println(F("    r <grados>  -> Cambiar referencia [0..178] (ej: r 90)"));
   serialPort->println(F("    <grados>    -> Atajo rapido para ref >= 5 (ej: 60, 120)"));
@@ -448,14 +484,16 @@ void serial_reader_print_status() {
   if (serialPort == nullptr) return;
   const SystemCommandState st = serial_reader_get_state();
   serialPort->printf(
-      "[Estado] Ctrl: %s | Ref: %.1f deg | Trayectoria: %s (%.1f deg/s) | AW: %s | PI+D BMI: %s | Teleplot: %s\r\n",
+      "[Estado] Ctrl: %s | Ref: %.1f deg | Trayectoria: %s (%.1f deg/s) | AW: %s | PI+D BMI: %s | Teleplot: %s | MRAC adapt: %s | Gamma: %.3f\r\n",
       controllerName(st.controllerId),
       st.targetRefDeg,
       (st.trajMode == TRAJ_RAMP) ? "RAMPA" : "ESCALON",
       st.rampRateDegPerSec,
       st.antiWindupEnabled ? "ON" : "OFF",
       st.pi_dUseBmi ? "ON" : "OFF",
-      st.teleplotEnabled ? "ON" : "OFF");
+      st.teleplotEnabled ? "ON" : "OFF"),
+      st.mracAdaptationEnabled ? "ON" : "OFF",
+      st.mracGammaScale;
 }
 
 void serial_reader_process_events() {
