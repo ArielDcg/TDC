@@ -480,21 +480,31 @@ void serial_reader_print_menu() {
   serial_reader_print_status();
 }
 
+
 void serial_reader_print_status() {
   if (serialPort == nullptr) return;
+
   const SystemCommandState st = serial_reader_get_state();
+
   serialPort->printf(
       "[Estado] Ctrl: %s | Ref: %.1f deg | Trayectoria: %s (%.1f deg/s) | AW: %s | PI+D BMI: %s | Teleplot: %s | MRAC adapt: %s | Gamma: %.3f\r\n",
+
       controllerName(st.controllerId),
       st.targetRefDeg,
+
       (st.trajMode == TRAJ_RAMP) ? "RAMPA" : "ESCALON",
       st.rampRateDegPerSec,
+
       st.antiWindupEnabled ? "ON" : "OFF",
       st.pi_dUseBmi ? "ON" : "OFF",
-      st.teleplotEnabled ? "ON" : "OFF"),
+      st.teleplotEnabled ? "ON" : "OFF",
+
+      // Argumentos que faltaban:
       st.mracAdaptationEnabled ? "ON" : "OFF",
-      st.mracGammaScale;
+      st.mracGammaScale
+  );
 }
+
 
 void serial_reader_process_events() {
   bool showMenu = false;
