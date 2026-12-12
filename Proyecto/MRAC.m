@@ -71,11 +71,17 @@ disp('Residuo de Lyapunov:');
 disp(norm(Am'*Plyap + Plyap*Am + Qlyap,'fro'));
 
 %% 3. Tasas de adaptacion
-% Valores iniciales exploratorios para simulacion
 
 GammaX = diag([1000,300]);
 
 GammaFiltro = 100000;
+
+%% 3.1 Modificacion Sigma
+
+% Coeficientes de fuga adaptativa
+sigmaX = 1e-4;
+
+sigmaFiltro = 1e-6;
 
 %% 4. Condiciones iniciales de las ganancias
 
