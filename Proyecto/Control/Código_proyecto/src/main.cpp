@@ -7,6 +7,7 @@ constexpr uint32_t SAFETY_CHECK_US = 2000UL;  // Verificacion de seguridad a 500
 PID pidController;
 PI_D pi_dController;
 Hinf hinfController;
+HinfInv hinfInvController;
 MRAC mracController;
 } // namespace
 
@@ -36,6 +37,7 @@ void loop() {
     if (st.controllerId == 0) {
       stopMotor();
       hinfController.Reset();
+      hinfInvController.Reset();
       mracController.Reset();
     } else if (st.controllerId == 1 || st.controllerId == 7 ||
                st.controllerId == 8) {
@@ -57,6 +59,11 @@ void loop() {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
       hinfController.Reset();
+    } else if (st.controllerId == 10 || st.controllerId == 11) {
+      if (lastController == 0) {
+        trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
+      }
+      hinfInvController.Reset();
     } else if (st.controllerId == 4 || st.controllerId == 9) {
       if (lastController == 0) {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
@@ -68,7 +75,8 @@ void loop() {
 
   // Proteccion de sobre-angulo (> 180 deg): apaga motor y controlador para evitar vuelta completa
   const bool motorControllerActive =
-      (st.controllerId != 0 && st.controllerId != 5 && st.controllerId != 9);
+      (st.controllerId != 0 && st.controllerId != 5 && st.controllerId != 9 &&
+       st.controllerId != 11);
   if (motorControllerActive) {
     static uint32_t lastSafetyUs = 0;
     const uint32_t nowUs = micros();
@@ -80,6 +88,7 @@ void loop() {
         pidController.Reset();
         pi_dController.Reset();
         hinfController.Reset();
+        hinfInvController.Reset();
         mracController.Reset();
         lastController = 0;
         serial_reader_force_stop(
@@ -103,6 +112,10 @@ void loop() {
     hinfController.Run(true);
   } else if (st.controllerId == 5) {
     hinfController.Run(false);
+  } else if (st.controllerId == 10) {
+    hinfInvController.Run(true);
+  } else if (st.controllerId == 11) {
+    hinfInvController.Run(false);
   } else if (st.controllerId == 4) {
     mracController.Run(true);
   } else if (st.controllerId == 9) {

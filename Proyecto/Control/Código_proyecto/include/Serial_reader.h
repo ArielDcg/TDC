@@ -10,7 +10,7 @@ enum TrajectoryMode : uint8_t
 
 struct SystemCommandState
 {
-    int controllerId;          // 0 = Detenido, 1/7/8 = PID, 2/6 = PI+D, 3/5 = H-inf, 4/9 = MRAC
+    int controllerId;          // 0 = Detenido, 1/7/8 = PID, 2/6 = PI+D, 3/5 = H-inf, 4/9 = MRAC, 10/11 = H-inf Din. Inv.
     double targetRefDeg;       // [0.0 .. 178.0] grados
     TrajectoryMode trajMode;   // TRAJ_STEP o TRAJ_RAMP
     double rampRateDegPerSec;  // velocidad de rampa [deg/s], por defecto 10.0

@@ -11,14 +11,18 @@ struct PIDGains {
   double N;
 };
 
-// [1] PID original de 278fad1 (mayor margen de fase) + filtro N=150
+// [1] PID original de 278fad1 (mayor margen de fase, baseline intacto) + filtro N=150
 constexpr PIDGains GAINS_ORIGINAL = {94.008, 188.016, 11.751, 150.0};
 
-// [1a] PID Kp=120: estable 0..165 deg, rapido, pp165=2.1 deg
-constexpr PIDGains GAINS_OPCION_A = {120.0, 180.0, 16.0, 180.0};
+// Anteriores 1a / 1b (conservados como referencia):
+// constexpr PIDGains GAINS_OPCION_A = {120.0, 180.0, 16.0, 180.0};  // PID Kp=120
+// constexpr PIDGains GAINS_OPCION_B = {100.0, 90.0, 16.0, 220.0};   // PID Kp=100 max PM
 
-// [1b] PID Kp=100: max PM con Kp>=100 (PM_c=37.5 deg en 50 deg, GM=10.5 dB)
-constexpr PIDGains GAINS_OPCION_B = {100.0, 90.0, 16.0, 220.0};
+// [1a] Ajuste fino sobre [1] (Suave/Equilibrado): +PM en 10..165 deg, 2x menos ts en 120 deg, 1LSB=1.91%
+constexpr PIDGains GAINS_OPCION_A = {98.0, 150.0, 14.5, 150.0};
+
+// [1b] Ajuste fino sobre [1] (Firme/Rapido): menor ITAE global y +PM en 150..165 deg, 1LSB=1.97%
+constexpr PIDGains GAINS_OPCION_B = {100.0, 160.0, 15.0, 150.0};
 
 double Integral = 0;
 double Derivada = 0;
