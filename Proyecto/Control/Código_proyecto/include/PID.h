@@ -4,9 +4,7 @@
 
 enum class PIDPreset : uint8_t
 {
-    Original = 0,
-    OpcionA = 1,
-    OpcionB = 2
+    Original = 0  // PID final (1a: 98/150/14.5/150)
 };
 
 class PID

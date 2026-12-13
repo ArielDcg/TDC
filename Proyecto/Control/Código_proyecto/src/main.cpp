@@ -39,12 +39,11 @@ void loop() {
       hinfController.Reset();
       hinfInvController.Reset();
       mracController.Reset();
-    } else if (st.controllerId == 1 || st.controllerId == 7 ||
-               st.controllerId == 8) {
+    } else if (st.controllerId == 1) {
       if (lastController == 0) {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
-      if (lastController != 1 && lastController != 7 && lastController != 8) {
+      if (lastController != 1) {
         pidController.Reset();
       }
     } else if (st.controllerId == 2 || st.controllerId == 6) {
@@ -100,10 +99,7 @@ void loop() {
 
   if (st.controllerId == 1) {
     pidController.Run(PIDPreset::Original);
-  } else if (st.controllerId == 7) {
-    pidController.Run(PIDPreset::OpcionA);
-  } else if (st.controllerId == 8) {
-    pidController.Run(PIDPreset::OpcionB);
+
   } else if (st.controllerId == 2) {
     pi_dController.Run(PI_DPreset::Equilibrado172);
   } else if (st.controllerId == 6) {

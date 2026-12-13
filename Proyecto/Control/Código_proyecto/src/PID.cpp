@@ -11,18 +11,11 @@ struct PIDGains {
   double N;
 };
 
-// [1] PID original de 278fad1 (mayor margen de fase, baseline intacto) + filtro N=150
-constexpr PIDGains GAINS_ORIGINAL = {94.008, 188.016, 11.751, 150.0};
+// [1] PID FINAL (ajuste fino 1a: Suave/Equilibrado, estable 10..165 deg, 1LSB=1.91%)
+constexpr PIDGains GAINS_FINAL = {98.0, 150.0, 14.5, 150.0};
 
-// Anteriores 1a / 1b (conservados como referencia):
-// constexpr PIDGains GAINS_OPCION_A = {120.0, 180.0, 16.0, 180.0};  // PID Kp=120
-// constexpr PIDGains GAINS_OPCION_B = {100.0, 90.0, 16.0, 220.0};   // PID Kp=100 max PM
-
-// [1a] Ajuste fino sobre [1] (Suave/Equilibrado): +PM en 10..165 deg, 2x menos ts en 120 deg, 1LSB=1.91%
-constexpr PIDGains GAINS_OPCION_A = {98.0, 150.0, 14.5, 150.0};
-
-// [1b] Ajuste fino sobre [1] (Firme/Rapido): menor ITAE global y +PM en 150..165 deg, 1LSB=1.97%
-constexpr PIDGains GAINS_OPCION_B = {100.0, 160.0, 15.0, 150.0};
+// Anterior [1] (baseline de 278fad1 + N=150), comentado como referencia:
+// constexpr PIDGains GAINS_ORIGINAL = {94.008, 188.016, 11.751, 150.0};
 
 double Integral = 0;
 double Derivada = 0;
@@ -48,10 +41,10 @@ bool firstRun = true;
 // double Kp = 260.82;
 // double Kd = 118.19;
 
-// Ganancias originales de 278fad1 (mayor margen de fase) + filtro N=150
-double Kp = 94.008;
-double Ki = 188.016;
-double Kd = 11.751;
+// Ganancias finales (PID 1a) + filtro N=150 (anterior [1]: 94.008/188.016/11.751)
+double Kp = 98.0;
+double Ki = 150.0;
+double Kd = 14.5;
 
 // Ganancias anteriores (menor Kd -> menor margen de fase y oscilacion a ~1.9 Hz)
 // double Kp = 85.4038;
@@ -83,7 +76,7 @@ void PID::Reset() {
   lastSampleUs = micros();
 }
 
-void PID::Run(PIDPreset preset) {
+void PID::Run(PIDPreset /*preset*/) {
   const uint32_t nowUs = micros();
   if (static_cast<uint32_t>(nowUs - lastSampleUs) < PID_TS_US) {
     return;
@@ -94,10 +87,7 @@ void PID::Run(PIDPreset preset) {
     lastSampleUs += PID_TS_US;
   }
 
-  const PIDGains& gains =
-      (preset == PIDPreset::OpcionA)   ? GAINS_OPCION_A
-      : (preset == PIDPreset::OpcionB) ? GAINS_OPCION_B
-                                       : GAINS_ORIGINAL;
+  const PIDGains& gains = GAINS_FINAL;
 
   angle = readAngle();
   reference = trajectory_update(PID_TS_S, angle / ANG_TO_DEG);

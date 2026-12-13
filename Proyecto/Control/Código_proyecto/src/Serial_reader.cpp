@@ -152,25 +152,7 @@ void processCommandLine(char* line) {
     portENTER_CRITICAL(&valueMux);
     cmdState.controllerId = 1;
     portEXIT_CRITICAL(&valueMux);
-    publishMessage("Controlador activo: [1] PID", true);
-    return;
-  }
-
-  if (strcmp(lower, "1a") == 0 || strcmp(lower, "1 a") == 0 ||
-      strcmp(lower, "pida") == 0 || strcmp(lower, "pid_a") == 0) {
-    portENTER_CRITICAL(&valueMux);
-    cmdState.controllerId = 7;
-    portEXIT_CRITICAL(&valueMux);
-    publishMessage("Controlador activo: [1a] PID+ Suave (Kp=98, Ki=150, Kd=14.5, N=150)", true);
-    return;
-  }
-
-  if (strcmp(lower, "1b") == 0 || strcmp(lower, "1 b") == 0 ||
-      strcmp(lower, "pidb") == 0 || strcmp(lower, "pid_b") == 0) {
-    portENTER_CRITICAL(&valueMux);
-    cmdState.controllerId = 8;
-    portEXIT_CRITICAL(&valueMux);
-    publishMessage("Controlador activo: [1b] PID+ Firme (Kp=100, Ki=160, Kd=15, N=150)", true);
+    publishMessage("Controlador activo: [1] PID (Kp=98, Ki=150, Kd=14.5, N=150)", true);
     return;
   }
 
@@ -418,11 +400,7 @@ void serialReaderTask(void*) {
 const char* controllerName(int id) {
   switch (id) {
     case 1:
-      return "1: PID";
-    case 7:
-      return "1a: PID+ Suave (98/150/14.5)";
-    case 8:
-      return "1b: PID+ Firme (100/160/15)";
+      return "1: PID (98/150/14.5)";
     case 2:
       return "2: PI+D (Equilibrado-172)";
     case 6:
@@ -476,9 +454,7 @@ void serial_reader_print_menu() {
   serialPort->println(F("\n================ MENU AEROPENDULO ================"));
   serialPort->println(F("  [Controladores]"));
   serialPort->println(F("    0 / s       -> Detener motor (Standby)"));
-  serialPort->println(F("    1           -> Activar PID"));
-  serialPort->println(F("    1a          -> Activar PID+ Suave (Kp=98, Ki=150, Kd=14.5, N=150 | ajuste sobre [1])"));
-  serialPort->println(F("    1b          -> Activar PID+ Firme (Kp=100, Ki=160, Kd=15, N=150 | ajuste sobre [1])"));
+  serialPort->println(F("    1           -> Activar PID (Kp=98, Ki=150, Kd=14.5, N=150)"));
   serialPort->println(F("    2           -> Activar PI+D (Equilibrado-172)"));
   serialPort->println(F("    2a          -> Activar PI+D Opcion A (Kp=18, Ki=180, Kd=8, N=80)"));
   serialPort->println(F("    3 / hinf    -> Activar H-infinito"));
