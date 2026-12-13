@@ -152,25 +152,7 @@ void processCommandLine(char* line) {
     portENTER_CRITICAL(&valueMux);
     cmdState.controllerId = 1;
     portEXIT_CRITICAL(&valueMux);
-    publishMessage("Controlador activo: [1] PID", true);
-    return;
-  }
-
-  if (strcmp(lower, "1a") == 0 || strcmp(lower, "1 a") == 0 ||
-      strcmp(lower, "pida") == 0 || strcmp(lower, "pid_a") == 0) {
-    portENTER_CRITICAL(&valueMux);
-    cmdState.controllerId = 7;
-    portEXIT_CRITICAL(&valueMux);
-    publishMessage("Controlador activo: [1a] PID+ Suave (Kp=98, Ki=150, Kd=14.5, N=150)", true);
-    return;
-  }
-
-  if (strcmp(lower, "1b") == 0 || strcmp(lower, "1 b") == 0 ||
-      strcmp(lower, "pidb") == 0 || strcmp(lower, "pid_b") == 0) {
-    portENTER_CRITICAL(&valueMux);
-    cmdState.controllerId = 8;
-    portEXIT_CRITICAL(&valueMux);
-    publishMessage("Controlador activo: [1b] PID+ Firme (Kp=100, Ki=160, Kd=15, N=150)", true);
+    publishMessage("Controlador activo: [1] PID (Kp=98, Ki=150, Kd=14.5, N=150)", true);
     return;
   }
 
@@ -209,10 +191,28 @@ void processCommandLine(char* line) {
     return;
   }
 
+  if (strcmp(lower, "3b") == 0 || strcmp(lower, "3 b") == 0 ||
+      strcmp(lower, "hinf_bmi") == 0 || strcmp(lower, "hinf bmi") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 12;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Controlador activo: [3b] H-infinito + BMI160", true);
+    return;
+  }
+
+  if (strcmp(lower, "3bs") == 0 || strcmp(lower, "hinf_bmi_seco") == 0 ||
+      strcmp(lower, "hinf bmi seco") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 13;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Modo activo: [3bs] H-infinito + BMI160 EN SECO (motor apagado)", true);
+    return;
+  }
+
   if (strcmp(lower, "3d") == 0 || strcmp(lower, "hinf_inv") == 0 ||
       strcmp(lower, "hinf inv") == 0) {
     portENTER_CRITICAL(&valueMux);
-    cmdState.controllerId = 10;
+    cmdState.controllerId = 14;
     portEXIT_CRITICAL(&valueMux);
     publishMessage("Controlador activo: [3d] H-infinito Dinamica Inversa (u_Hinf + kg*sin(theta))", true);
     return;
@@ -221,7 +221,7 @@ void processCommandLine(char* line) {
   if (strcmp(lower, "3ds") == 0 || strcmp(lower, "hinf_inv_seco") == 0 ||
       strcmp(lower, "hinf inv seco") == 0) {
     portENTER_CRITICAL(&valueMux);
-    cmdState.controllerId = 11;
+    cmdState.controllerId = 15;
     portEXIT_CRITICAL(&valueMux);
     publishMessage("Modo activo: [3ds] H-inf Din. Inversa EN SECO (motor apagado)", true);
     return;
@@ -436,23 +436,15 @@ void serialReaderTask(void*) {
 const char* controllerName(int id) {
   switch (id) {
     case 1:
-      return "1: PID";
-    case 7:
-      return "1a: PID+ Suave (98/150/14.5)";
-    case 8:
-      return "1b: PID+ Firme (100/160/15)";
+      return "1: PID (98/150/14.5)";
     case 2:
       return "2: PI+D (Equilibrado-172)";
     case 6:
       return "2a: PI+D (Opcion A)";
     case 3:
       return "3: H-infinito";
-    // case 5:
-    //   return "3s: H-inf EN SECO";
-    // case 10:
-    //   return "3d: H-inf Din. Inv.";
-    // case 11:
-    //   return "3ds: H-inf Din. Inv. SECO";
+
+
     case 4:
       return "4: MRAC";
     case 5:
@@ -463,6 +455,14 @@ const char* controllerName(int id) {
       return "3s: H-inf EN SECO";
     case 11:
       return "5s: LQI-MRAC EN SECO";
+    case 12:
+      return "3b: H-inf + BMI160";
+    case 13:
+      return "3bs: H-inf + BMI160 EN SECO";
+    case 14:
+      return "3d: H-inf Din. Inversa";
+    case 15:
+      return "3ds: H-inf Din. Inversa EN SECO";
     default:
       return "0: Detenido";
   }
@@ -500,13 +500,13 @@ void serial_reader_print_menu() {
   serialPort->println(F("\n================ MENU AEROPENDULO ================"));
   serialPort->println(F("  [Controladores]"));
   serialPort->println(F("    0 / s       -> Detener motor (Standby)"));
-  serialPort->println(F("    1           -> Activar PID"));
-  serialPort->println(F("    1a          -> Activar PID+ Suave (Kp=98, Ki=150, Kd=14.5, N=150 | ajuste sobre [1])"));
-  serialPort->println(F("    1b          -> Activar PID+ Firme (Kp=100, Ki=160, Kd=15, N=150 | ajuste sobre [1])"));
+  serialPort->println(F("    1           -> Activar PID (Kp=98, Ki=150, Kd=14.5, N=150)"));
   serialPort->println(F("    2           -> Activar PI+D (Equilibrado-172)"));
   serialPort->println(F("    2a          -> Activar PI+D Opcion A (Kp=18, Ki=180, Kd=8, N=80)"));
-  serialPort->println(F("    3 / hinf    -> Activar H-infinito"));
-  serialPort->println(F("    3s / seco   -> H-infinito EN SECO (motor apagado)"));
+  serialPort->println(F("    3 / hinf    -> Activar H-infinito (SISO)"));
+  serialPort->println(F("    3s / seco   -> H-infinito SISO EN SECO (motor apagado)"));
+  serialPort->println(F("    3b / hinf_bmi -> Activar H-infinito + BMI160"));
+  serialPort->println(F("    3bs         -> H-infinito + BMI160 EN SECO (motor apagado)"));
   serialPort->println(F("    3d / hinf_inv -> Activar H-infinito Dinamica Inversa (u_Hinf + kg*sin)"));
   serialPort->println(F("    3ds         -> H-infinito Dinamica Inversa EN SECO (motor apagado)"));
   serialPort->println(F("    4 / mrac    -> Activar MRAC directo (AS5600 + BMI160)"));

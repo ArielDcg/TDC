@@ -175,7 +175,7 @@ En el ESP32 ($T_s = 5\,\mathrm{ms}$), la acción integral usa integración recta
 \end{equation}
 Para prevenir la saturación prolongada del integrador ante escalones grandes, se implementa \textit{anti-windup} por congelamiento condicional (\textit{clamping}): $I[k]$ no se actualiza si el mando tentativo excede $[0, 100]\%$ en el mismo sentido que $e[k]$.
 
-Como línea base actual en ajuste final se emplean $K_p = 94.008$, $K_i = 188.016$, $K_d = 11.751$ y $N = 150\,\mathrm{rad/s}$ ($\Delta u_{\mathrm{1LSB}} \approx 1.55\%\,\mathrm{PWM}$), evaluando además variantes candidatas con mayor ancho de banda ($K_p \in \{100, 120\}$) para definir la sintonización definitiva \pend{ganancias y márgenes discretos finales en verificación}.
+Como sintonización final se adopta el ajuste fino denominado PID~1a: $K_p = 98.0$, $K_i = 150.0$, $K_d = 14.5$ y $N = 150\,\mathrm{rad/s}$ ($\Delta u_{\mathrm{1LSB}} \approx 1.91\%\,\mathrm{PWM}$). Este ajuste parte de la línea base previa ($K_p = 94.008$, $K_i = 188.016$, $K_d = 11.751$) y aumenta el margen de fase en $\theta^* \in [10^\circ, 165^\circ]$ y reduce a la mitad el tiempo de establecimiento en $120^\circ$, sin inestabilizar el lazo en todo el rango evaluado.
 
 % [FIGURA PENDIENTE: diagramas de Bode / sensibilidad S(z) multimodelo y respuesta temporal del PIDF]
 

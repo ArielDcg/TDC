@@ -18,7 +18,6 @@ Ts       = 0.005;             % periodo de muestreo ESP32 [s] (200 Hz)
 
 %% 2. Planta linealizada de orden 3 + retardo digital efectivo (1.5*Ts)
 s = tf('s');
-z = tf('z', Ts);
 
 makeGa = @(ang) (kuf * (r / I)) / ...
     ((tau_act * s + 1) * (s^2 + (B * r^2 / I) * s + (lc * g * m * cosd(ang) / I)));
@@ -68,24 +67,14 @@ perm = [idxSlow, setdiff(1:nMod, idxSlow, 'stable')];
 K1 = ss(K_mod.A(perm, perm), K_mod.B(perm, :), K_mod.C(:, perm), K_mod.D);
 K  = tf(K1);
 
-%% 5. Verificacion en frecuencia, margenes discretos y exportacion a ESP32
+%% 5. Exportacion a ESP32 y graficas de respuesta
+K_discrete = exportar_Hinf_ESP32(K1, Ts, 'tustin');
+[Ad, Bd, Cd, Dd] = ssdata(K_discrete);
+
 Sth = minreal(sys_CL(1, 1) / W1);
 KSr = minreal(sys_CL(2, 1) / W2);
 Tth = minreal(sys_CL(3, 1) / W3);
 L   = minreal(K1 * Gp);
-
-K_discrete = exportar_Hinf_ESP32(K1, Ts, 'tustin');
-[Ad, Bd, Cd, Dd] = ssdata(K_discrete);
-
-fprintf('\n=== Margenes Discretos Multi-Angulo (ZOH Ts = %.1f ms + z^-1) ===\n', Ts * 1000);
-for ang = [10, 50, 90, 120, 150, 160]
-    Ld = K_discrete * c2d(makeGa(ang), Ts, 'zoh') * z^(-1);
-    am = allmargin(Ld);
-    hf = am.GMFrequency > 5;
-    if any(hf), gm = min(20 * log10(am.GainMargin(hf))); else, gm = min(20 * log10(am.GainMargin)); end
-    fprintf('  %3d deg | Estable = %d | PM = %5.1f deg | GM = %5.1f dB\n', ...
-        ang, isstable(feedback(Ld, 1)), min(am.PhaseMargin), gm);
-end
 
 figure(1)
 subplot(2, 2, 1), sigma(Sth, 1 / W1), grid on, title('S_\theta vs 1/W_1')
