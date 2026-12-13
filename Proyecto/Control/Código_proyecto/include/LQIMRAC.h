@@ -10,11 +10,7 @@ public:
     void Reset();
 
     // motorEnabled=false ejecuta el modelo/telemetría sin accionar ni adaptar.
-    void Run(
-        bool motorEnabled = true,
-        bool sigmaEnabled = false,
-        bool filterEnabled = false
-    );
+    void Run(bool motorEnabled = true);
 
     bool IsConfigured() const { return configured_; }
 
@@ -35,9 +31,4 @@ private:
     unsigned long lastSampleUs_ = 0;
     bool configured_ = false;
     bool initialized_ = false;
-
-    // Estado del filtro de la señal de control
-    double uFiltered_ = 0.0;
-
-    bool filterInitialized_ = false;
 };

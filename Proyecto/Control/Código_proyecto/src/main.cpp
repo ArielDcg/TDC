@@ -78,9 +78,7 @@ void loop() {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
       mracController.Reset();
-    } else if (st.controllerId == 5 ||
-           st.controllerId == 11 ||
-           st.controllerId == 16) {
+    } else if (st.controllerId == 5 || st.controllerId == 11) {
       if (lastController == 0) {
         trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
       }
@@ -141,22 +139,10 @@ void loop() {
   } else if (st.controllerId == 9) {
     mracController.Run(false);
   } else if (st.controllerId == 5) {
-
-      // LQI-MRAC original
-      lqiMracController.Run(true, false, false);
-
+    lqiMracController.Run(true);
   } else if (st.controllerId == 11) {
-
-      // LQI-MRAC en seco
-      lqiMracController.Run(false, false, false);
-
-  } else if (st.controllerId == 16) {
-
-      // LQI-MRAC con sigma y filtro
-      lqiMracController.Run(true, true, true);
-
+    lqiMracController.Run(false);
   } else {
-
-      stopMotor();
+    stopMotor();
   }
 }
