@@ -36,14 +36,14 @@ constexpr double RAD2DEG = 180.0 / 3.14159265358979323846;
 constexpr double Q_LQI[3][3] = {
     {100.0, 0.0, 0.0},
     {0.0, 10.0, 0.0},
-    {0.0, 0.0, 10.0}};
+    {0.0, 0.0, 1000.0}};
 
 // R escalar del LQI. Debe ser estrictamente positivo.
 constexpr double R_LQI = 0.1;
 
 // Tasas de adaptacion diagonales (Gamma_A). GammaScale se comparte con el
 // MRAC existente mediante los comandos "mrac scale X" / "mg X".
-constexpr double GAMMA_LQI[3] = {1000.0, 300.0, 1.0};
+constexpr double GAMMA_LQI[3] = {1000.0, 300.0, 1000.0};
 
 // Q de Lyapunov: Am'P + P Am = -Qlyap.
 constexpr double Q_LYAP[3][3] = {
