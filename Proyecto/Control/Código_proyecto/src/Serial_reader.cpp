@@ -447,12 +447,12 @@ const char* controllerName(int id) {
       return "2a: PI+D (Opcion A)";
     case 3:
       return "3: H-infinito";
-    case 5:
-      return "3s: H-inf EN SECO";
-    case 10:
-      return "3d: H-inf Din. Inv.";
-    case 11:
-      return "3ds: H-inf Din. Inv. SECO";
+    // case 5:
+    //   return "3s: H-inf EN SECO";
+    // case 10:
+    //   return "3d: H-inf Din. Inv.";
+    // case 11:
+    //   return "3ds: H-inf Din. Inv. SECO";
     case 4:
       return "4: MRAC";
     case 5:
@@ -463,6 +463,8 @@ const char* controllerName(int id) {
       return "3s: H-inf EN SECO";
     case 11:
       return "5s: LQI-MRAC EN SECO";
+    default:
+      return "0: Detenido";
   }
 }
 }  // namespace
