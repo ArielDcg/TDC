@@ -10,7 +10,7 @@
 namespace {
 constexpr double RAD2DEG = 180.0 / 3.14159265358979323846;
 constexpr double U_MIN = 0.0;
-constexpr double U_MAX = 95.0;
+constexpr double U_MAX = 100.0;
 constexpr int TELEM_DIV =
     (HINF_TS_US >= 30000UL) ? 1 : static_cast<int>(30000UL / HINF_TS_US);
 

@@ -24,7 +24,7 @@ SystemCommandState cmdState = {
     10.0,       // rampRateDegPerSec
     true,       // teleplotEnabled
     true,       // antiWindupEnabled
-    false,       // pi_dUseBmi (false = derivada AS5600, true = derivada BMI160)
+    false,      // pi_dUseBmi (false = derivada AS5600, true = derivada BMI160)
     true,       // mracAdaptationEnabled: conserva el comportamiento MRAC adaptativo actual
     1.0         // mracGammaScale: tasas Gamma originales de MATLAB
 };
