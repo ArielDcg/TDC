@@ -40,6 +40,8 @@ W3 = tf([1 / 150, 0.05], [1 / 500, 1]);
 fprintf('H-infinito (mixsyn, ThetaLin = %.0f deg) | gamma = %.4f | orden = %d\n', ...
     rad2deg(ThetaLin), gam, order(K_full));
 
+
+
 %% 4. Reduccion de polos ultrarrapidos (> 220 rad/s) y orden modal (x[0] = integrador)
 Km = modalreal(K_full);
 nKm = size(Km.A, 1);

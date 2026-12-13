@@ -36,14 +36,33 @@ constexpr double RAD2DEG = 180.0 / 3.14159265358979323846;
 constexpr double Q_LQI[3][3] = {
     {100.0, 0.0, 0.0},
     {0.0, 10.0, 0.0},
-    {0.0, 0.0, 10.0}};
+    {0.0, 0.0, 1000.0}};
 
 // R escalar del LQI. Debe ser estrictamente positivo.
 constexpr double R_LQI = 0.1;
 
 // Tasas de adaptacion diagonales (Gamma_A). GammaScale se comparte con el
 // MRAC existente mediante los comandos "mrac scale X" / "mg X".
-constexpr double GAMMA_LQI[3] = {1000.0, 300.0, 1.0};
+constexpr double GAMMA_LQI[3] = {1000.0, 300.0, 1000.0};
+
+// ====================================================
+// CONFIGURACION LQI-MRAC-SIGMA
+// ====================================================
+
+// Coeficientes de fuga hacia las ganancias nominales
+// Unidades: 1/s
+constexpr double SIGMA_LQI[3] = {
+    0.005,  // K1
+    0.020,  // K2
+    0.005   // Ki
+};
+
+// Frecuencia de corte del filtro PWM [Hz]
+constexpr double PWM_FILTER_FC = 15.0;
+
+// Permite evaluar las mejoras independientemente
+constexpr bool SIGMA_FEATURE = true;
+constexpr bool FILTER_FEATURE = true;
 
 // Q de Lyapunov: Am'P + P Am = -Qlyap.
 constexpr double Q_LYAP[3][3] = {
@@ -440,6 +459,9 @@ void LQIMRAC::Reset() {
     if (!readGyroRadPerSec(omega) || !isfinite(omega)) omega = 0.0;
 
     xi_ = 0.0;
+    // Reinicio del filtro PWM
+    uFiltered_ = 0.0;
+    filterInitialized_ = false;
     const double x1 = isfinite(theta) ? (theta - THETA0) : 0.0;
     const double x2 = omega;
 
@@ -457,7 +479,9 @@ void LQIMRAC::Reset() {
     initialized_ = isfinite(theta);
 }
 
-void LQIMRAC::Run(bool motorEnabled) {
+void LQIMRAC::Run(bool motorEnabled, bool sigmaEnabled, bool filterEnabled) {
+    sigmaEnabled = sigmaEnabled && SIGMA_FEATURE;
+    filterEnabled = filterEnabled && FILTER_FEATURE; 
     if (!initialized_) {
         Reset();
         if (!initialized_) {
@@ -498,11 +522,56 @@ void LQIMRAC::Run(bool motorEnabled) {
         return;
     }
 
-    const double uSat = constrain(uRaw, PWM_MIN, PWM_MAX);
-    const bool saturated = (uRaw > PWM_MAX) || (uRaw < PWM_MIN);
+    
+    const double uSat = constrain(
+        uRaw, PWM_MIN, PWM_MAX
+    );
 
-    if (motorEnabled) setMotorPWM(percentToPWM(uSat));
-    else stopMotor();
+    const bool saturated =
+        (uRaw > PWM_MAX) || (uRaw < PWM_MIN);
+
+    // PWM que finalmente se envia al motor
+    double uApplied = uSat;
+
+    if (filterEnabled && motorEnabled) {
+
+        // Coeficiente discreto del filtro pasa bajos
+        const double alpha = 1.0 - exp(
+            -2.0 * 3.14159265358979323846
+            * PWM_FILTER_FC * LQIMRAC_TS
+        );
+
+        // Inicializacion desde el primer PWM calculado
+        if (!filterInitialized_) {
+
+            uFiltered_ = uSat;
+            filterInitialized_ = true;
+
+        } else {
+
+            uFiltered_ += alpha * (uSat - uFiltered_);
+        }
+
+        uApplied = constrain(
+            uFiltered_, PWM_MIN, PWM_MAX
+        );
+
+    } else {
+
+        uFiltered_ = motorEnabled ? uSat : 0.0;
+        filterInitialized_ = false;
+    }
+
+    // Aplicar PWM al motor
+    if (motorEnabled) {
+
+        setMotorPWM(percentToPWM(uApplied));
+
+    } else {
+
+        stopMotor();
+    }
+
 
     const SystemCommandState st = serial_reader_get_state();
     const bool adaptationEnabled = motorEnabled && st.mracAdaptationEnabled;
@@ -526,16 +595,38 @@ void LQIMRAC::Run(bool motorEnabled) {
     const double e[3] = {xm_[0] - xa[0], xm_[1] - xa[1], xm_[2] - xa[2]};
     const double sigma = e[0] * pb_[0] + e[1] * pb_[1] + e[2] * pb_[2];
 
-    if (adaptationEnabled && (!st.antiWindupEnabled || !saturated)) {
+    
+    // Adaptacion MRAC con modificacion sigma opcional
+    if (adaptationEnabled &&
+        (!st.antiWindupEnabled || !saturated)) {
+
         for (int i = 0; i < 3; ++i) {
-            const double dKi = -gammaScale * GAMMA_LQI[i] * xa[i] * sigma;
+
+            // Ley de adaptacion MRAC original
+            double dKi =
+                -gammaScale * GAMMA_LQI[i]
+                * xa[i] * sigma;
+
+            // Modificacion sigma centrada
+            // en las ganancias nominales del LQI
+            if (sigmaEnabled) {
+
+                const double deltaK =
+                    k_[i] - kBase_[i];
+
+                dKi -= SIGMA_LQI[i] * deltaK;
+            }
+
+            // Integracion de Euler
             k_[i] += LQIMRAC_TS * dKi;
         }
 
+        // Conservar los limites de seguridad existentes
         k_[0] = constrain(k_[0], K1_MIN, K1_MAX);
         k_[1] = constrain(k_[1], K2_MIN, K2_MAX);
         k_[2] = constrain(k_[2], KI_MIN, KI_MAX);
     }
+
 
     // Modelo de referencia discreto recalculado en Configure():
     // xm[k+1] = Ad*xm[k] + Bd*rho[k].
@@ -548,7 +639,13 @@ void LQIMRAC::Run(bool motorEnabled) {
 
     if (st.teleplotEnabled) {
         const double errorRad = refRad - theta;
-        sendTeleplotTelemetry(refRad, theta, errorRad, motorEnabled ? uSat : 0.0, uRaw);
+        sendTeleplotTelemetry(
+            refRad,
+            theta,
+            errorRad,
+            motorEnabled ? uApplied : 0.0,
+            uRaw
+        );
 
         static uint32_t lastTelemetryMs = 0;
         const uint32_t nowMs = millis();
@@ -569,6 +666,26 @@ void LQIMRAC::Run(bool motorEnabled) {
                 xi_, k_[0], k_[1], k_[2],
                 e[0], e[1], e[2], sigma,
                 adaptationEnabled ? 1.0 : 0.0);
+            // Comparacion de las señales de control
+            Serial.printf(
+                ">LQI_PWM_Sat:%.4f\r\n", uSat
+            );
+
+            Serial.printf(
+                ">LQI_PWM_Filtered:%.4f\r\n",
+                motorEnabled ? uApplied : 0.0
+            );
+
+            // Estado de las mejoras
+            Serial.printf(
+                ">LQI_SigmaEnabled:%d\r\n",
+                sigmaEnabled ? 1 : 0
+            );
+
+            Serial.printf(
+                ">LQI_FilterEnabled:%d\r\n",
+                filterEnabled ? 1 : 0
+            );
         }
     }
 }
