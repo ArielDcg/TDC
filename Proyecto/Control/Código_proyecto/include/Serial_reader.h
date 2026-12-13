@@ -10,7 +10,7 @@ enum TrajectoryMode : uint8_t
 
 struct SystemCommandState
 {
-    // 0=STOP; 1=PID; 2/6=PI+D; 3/10=Hinf; 4/9=LQR-MRAC; 5/11=LQI-MRAC
+    // 0=STOP; 1=PID; 2/6=PI+D; 3/10=Hinf; 12/13=Hinf+BMI; 14/15=HinfInv; 4/9=LQR-MRAC; 5/11=LQI-MRAC
     int controllerId;
     double targetRefDeg;       // [0.0 .. 178.0] grados
     TrajectoryMode trajMode;   // TRAJ_STEP o TRAJ_RAMP
