@@ -63,7 +63,7 @@ assert(rank(Co)==3,...
 
 %% 3. Matrices de ponderacion
 
-qi = 10;
+qi = 1000;
 
 Qa = blkdiag(Q,qi);
 
@@ -128,7 +128,7 @@ GammaI = 1;
 
 Gamma_LQI = diag([1000,300,GammaI]);
 
-GammaScale = 1;
+GammaScale = 0.2;
 
 GammaA = GammaScale*Gamma_LQI;
 

@@ -294,6 +294,23 @@ void processCommandLine(char* line) {
     return;
   }
 
+  if (strcmp(lower, "5m") == 0 ||
+    strcmp(lower, "lqimrac_sigma") == 0) {
+
+    portENTER_CRITICAL(&valueMux);
+
+    cmdState.controllerId = 16;
+
+    portEXIT_CRITICAL(&valueMux);
+
+    publishMessage(
+        "Controlador activo: [5m] LQI-MRAC-SIGMA + FILTRO",
+        true
+    );
+
+    return;
+  }
+
   if (strcmp(lower, "e") == 0 || strcmp(lower, "escalon") == 0 ||
       strcmp(lower, "step") == 0) {
     portENTER_CRITICAL(&valueMux);
@@ -463,6 +480,8 @@ const char* controllerName(int id) {
       return "3d: H-inf Din. Inversa";
     case 15:
       return "3ds: H-inf Din. Inversa EN SECO";
+    case 16:
+      return "5m: LQI-MRAC-SIGMA";
     default:
       return "0: Detenido";
   }
@@ -513,6 +532,7 @@ void serial_reader_print_menu() {
   serialPort->println(F("    4s          -> MRAC EN SECO (motor apagado, validar modelo/sensores)"));
   serialPort->println(F("    5 / lqimrac  -> Activar LQI-MRAC"));
   serialPort->println(F("    5s           -> LQI-MRAC EN SECO (motor apagado)"));
+  serialPort->println(F("    5m -> LQI-MRAC-SIGMA + Filtro PWM"));
   serialPort->println(F("    ma on/off    -> Activar/congelar adaptacion (MRAC 4 y LQI-MRAC 5)"));
   serialPort->println(F("    mrac scale X -> Escala Gamma compartida [0..1] (ej: mrac scale 0.01)"));
   serialPort->println(F("  [Referencia y Trayectoria]"));
