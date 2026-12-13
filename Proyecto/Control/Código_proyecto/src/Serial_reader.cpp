@@ -25,8 +25,8 @@ SystemCommandState cmdState = {
     true,       // teleplotEnabled
     true,       // antiWindupEnabled
     false,      // pi_dUseBmi (false = derivada AS5600, true = derivada BMI160)
-    true,       // mracAdaptationEnabled: conserva el comportamiento MRAC adaptativo actual
-    1.0         // mracGammaScale: tasas Gamma originales de MATLAB
+    true,       // mracAdaptationEnabled: ON por defecto
+    1.0         // mracGammaScale: Gamma nominal por defecto
 };
 bool pendingPrintMenu = false;
 bool pendingPrintStatus = false;
@@ -185,7 +185,7 @@ void processCommandLine(char* line) {
   if (strcmp(lower, "3s") == 0 || strcmp(lower, "seco") == 0 ||
       strcmp(lower, "hinf_seco") == 0) {
     portENTER_CRITICAL(&valueMux);
-    cmdState.controllerId = 5;
+    cmdState.controllerId = 10;
     portEXIT_CRITICAL(&valueMux);
     publishMessage("Modo activo: [3s] H-infinito EN SECO (motor apagado)", true);
     return;
@@ -255,6 +255,24 @@ void processCommandLine(char* line) {
     cmdState.controllerId = 9;
     portEXIT_CRITICAL(&valueMux);
     publishMessage("Modo activo: [4s] MRAC EN SECO (motor apagado, validar modelo/sensores)", true);
+    return;
+  }
+
+  if (strcmp(lower, "5") == 0 || strcmp(lower, "lqimrac") == 0 ||
+      strcmp(lower, "lqi_mrac") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 5;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Controlador activo: [5] LQI-MRAC (AS5600 + BMI160)", true);
+    return;
+  }
+
+  if (strcmp(lower, "5s") == 0 || strcmp(lower, "lqimrac_seco") == 0 ||
+      strcmp(lower, "lqimrac seco") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.controllerId = 11;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Modo activo: [5s] LQI-MRAC EN SECO (motor apagado)", true);
     return;
   }
 
@@ -407,18 +425,16 @@ const char* controllerName(int id) {
       return "2a: PI+D (Opcion A)";
     case 3:
       return "3: H-infinito";
-    case 5:
-      return "3s: H-inf EN SECO";
-    case 10:
-      return "3d: H-inf Din. Inv.";
-    case 11:
-      return "3ds: H-inf Din. Inv. SECO";
     case 4:
       return "4: MRAC";
+    case 5:
+      return "5: LQI-MRAC";
     case 9:
-      return "4s: MRAC EN SECO";
-    default:
-      return "0: DETENIDO";
+      return "4s: LQR-MRAC EN SECO";
+    case 10:
+      return "3s: H-inf EN SECO";
+    case 11:
+      return "5s: LQI-MRAC EN SECO";
   }
 }
 }  // namespace
@@ -458,13 +474,15 @@ void serial_reader_print_menu() {
   serialPort->println(F("    2           -> Activar PI+D (Equilibrado-172)"));
   serialPort->println(F("    2a          -> Activar PI+D Opcion A (Kp=18, Ki=180, Kd=8, N=80)"));
   serialPort->println(F("    3 / hinf    -> Activar H-infinito"));
-  serialPort->println(F("    3s / seco   -> H-infinito EN SECO (motor apagado, validar sensores)"));
+  serialPort->println(F("    3s / seco   -> H-infinito EN SECO (motor apagado)"));
   serialPort->println(F("    3d / hinf_inv -> Activar H-infinito Dinamica Inversa (u_Hinf + kg*sin)"));
   serialPort->println(F("    3ds         -> H-infinito Dinamica Inversa EN SECO (motor apagado)"));
   serialPort->println(F("    4 / mrac    -> Activar MRAC directo (AS5600 + BMI160)"));
   serialPort->println(F("    4s          -> MRAC EN SECO (motor apagado, validar modelo/sensores)"));
-  serialPort->println(F("    ma on/off   -> Activar/desactivar adaptacion MRAC"));
-  serialPort->println(F("    mrac scale X-> Escala Gamma MRAC [0..1] (ej: mrac scale 0.05)"));
+  serialPort->println(F("    5 / lqimrac  -> Activar LQI-MRAC"));
+  serialPort->println(F("    5s           -> LQI-MRAC EN SECO (motor apagado)"));
+  serialPort->println(F("    ma on/off    -> Activar/congelar adaptacion (MRAC 4 y LQI-MRAC 5)"));
+  serialPort->println(F("    mrac scale X -> Escala Gamma compartida [0..1] (ej: mrac scale 0.01)"));
   serialPort->println(F("  [Referencia y Trayectoria]"));
   serialPort->println(F("    r <grados>  -> Cambiar referencia [0..178] (ej: r 90)"));
   serialPort->println(F("    <grados>    -> Atajo rapido para ref >= 5 (ej: 60, 120)"));
