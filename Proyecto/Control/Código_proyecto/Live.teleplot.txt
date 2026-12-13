@@ -1,0 +1,12 @@
+DASH|Live:grid|appearance=card|accent=on|columnWidth=7
+DASH|Live/Ángulo de la planta:chart:Angulo[°],Referencia[°]|w=8|h=8|displayNumberDecimals=4
+DASH|Live/#1:chart:Control[PWM],Control_no_sat[PWM]|w=8|h=8
+DASH|Live/#2:chart:V_ang[deg%2Fs]
+DASH|Live/#3:chart:Error[°]
+DASH|Live/#4:chart:MRAC_ThetaM[deg]
+DASH|Live/#5:chart:MRAC_k1
+DASH|Live/#6:chart:MRAC_k2
+DASH|Live/#7:chart:MRAC_kf
+DASH|Live/#8:chart:MRAC_e1[rad]
+DASH|Live/#9:chart:MRAC_e2[rad_s]
+DASH|Live/#10:chart:MRAC_Adapt
