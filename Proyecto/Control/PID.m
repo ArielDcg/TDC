@@ -60,14 +60,17 @@ for ang = angulos_eval
 end
 
 %% 3. Controlador PID candidato (EDITA ESTOS 4 PARAMETROS PARA ITERAR)
-% --- [1] Baseline actual validado en hardware (278fad1 + N=150, Ts=5 ms) ---
-Kp = 94.008;
-Ki = 188.016;
-Kd = 11.751;
+% --- [1] PID FINAL en menu ESP32 (ajuste 1a: Suave/Equilibrado, estable 10..165 deg) ---
+Kp = 98.0;
+Ki = 150.0;
+Kd = 14.5;
 N  = 150.0;
 
-% --- [1a] Nuevo ajuste fino sobre [1] (Suave/Equilibrado, estable 10..165 deg) ---
-% Kp = 98.0; Ki = 150.0; Kd = 14.5; N = 150.0;
+% --- Baseline previo validado en hardware (278fad1 + N=150, Ts=5 ms) ---
+% Kp = 94.008;
+% Ki = 188.016;
+% Kd = 11.751;
+% N  = 150.0;
 
 % --- [1b] Nuevo ajuste fino sobre [1] (Firme/Rapido, menor ITAE global) ---
 % Kp = 100.0; Ki = 160.0; Kd = 15.0; N = 150.0;
