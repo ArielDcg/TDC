@@ -161,7 +161,7 @@ Ahora la masa real es desconocida, así que definimos $\Theta = m$, su estimaci�
 donde el regresor es $\phi(t) = \frac{gl\cos\theta(t)}{J}$.
 
 \subsection{Ley de adaptación por Lyapunov y matriz $P$}
-Como $A$ es Hurwitz ($K_p, K_d > 0$), para cualquier matriz simétrica $Q = Q^T \succ 0$ existe una única matriz $P = P^T \succ 0$ que satisface la ecuación de Lyapunov:
+Como $A$ es Hurwitz ($K_p, K_d > 0$), para cualquier matriz simétrica $Q = Q^T > 0$ existe una única matriz $P = P^T > 0$ que satisface la ecuación de Lyapunov:
 \begin{equation}\label{eq:lyap}
     A^T P + P A = -Q.
 \end{equation}
@@ -184,7 +184,7 @@ Tomando $Q = I_2$, $K_p = 100$ y $K_d = 20$, la función \texttt{lyap(A', Q)} de
 \[
     P = \begin{bmatrix} 2.6250 & 0.0050 \\ 0.0050 & 0.02525 \end{bmatrix}, \qquad B^T P = \begin{bmatrix} 0.0050 & 0.02525 \end{bmatrix},
 \]
-cuyos autovalores $\{0.02524,\; 2.62501\}$ son positivos, confirmando que $P \succ 0$.
+cuyos autovalores $\{0.02524,\; 2.62501\}$ son positivos, confirmando que $P > 0$.
 
 \subsection{Implementación y resultados ($m_{\mathrm{real}} = 300\,\mathrm{kg}$)}
 La Figura~\ref{fig:esquema} muestra el lazo adaptativo implementado en \texttt{Modelo\_Punto3\_Adaptativo.slx} y simulado desde \texttt{Punto3\_Adaptativo.m} durante $20\,\mathrm{s}$, partiendo de $\hat{m}(0) = 50\,\mathrm{kg}$ frente a $m_{\mathrm{real}} = 300\,\mathrm{kg}$. Como no se impone ninguna restricción de energía ni saturación sobre el voltaje del actuador $V_{in}$, y además $\phi \approx 0.01$ y $p_{12} = 0.005$ tienen magnitud pequeña, se eligió una ganancia alta $\Gamma^{-1} = 5\times 10^8$ para que la estimación converja rápidamente a la solución.
