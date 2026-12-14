@@ -35,6 +35,56 @@ char pendingMsg[128] = "";
 
 // Estado de trayectoria usado solo desde el lazo de control (Core 1)
 double currentRefDeg = 0.0;
+double seqElapsedSec = 0.0;
+bool seqLeadingIn = true;
+
+struct SeqPoint {
+  double timeSec;
+  double angleDeg;
+};
+
+// Secuencia repetitiva continua y factible (24 s, rango 30..90 deg):
+// cubre meseta baja, transicion rapida, meseta nominal (60 deg), rampa lenta
+// hasta par gravitacional maximo (90 deg), bajada rapida al punto de
+// linealizacion MRAC (50 deg), tramo triangular y retorno suave al inicio.
+constexpr SeqPoint REPEATING_SEQ[] = {
+    {0.0, 30.0},
+    {2.5, 30.0},
+    {3.5, 60.0},
+    {6.5, 60.0},
+    {10.5, 90.0},
+    {13.5, 90.0},
+    {14.5, 50.0},
+    {17.0, 50.0},
+    {19.0, 75.0},
+    {21.0, 45.0},
+    {24.0, 30.0},
+};
+constexpr size_t REPEATING_SEQ_COUNT =
+    sizeof(REPEATING_SEQ) / sizeof(REPEATING_SEQ[0]);
+constexpr double REPEATING_SEQ_PERIOD_S =
+    REPEATING_SEQ[REPEATING_SEQ_COUNT - 1].timeSec;
+
+double evaluateRepeatingSequence(double tSec) {
+  double tWrapped = fmod(tSec, REPEATING_SEQ_PERIOD_S);
+  if (tWrapped < 0.0) {
+    tWrapped += REPEATING_SEQ_PERIOD_S;
+  }
+
+  for (size_t i = 0; i + 1 < REPEATING_SEQ_COUNT; ++i) {
+    const SeqPoint& p0 = REPEATING_SEQ[i];
+    const SeqPoint& p1 = REPEATING_SEQ[i + 1];
+    if (tWrapped <= p1.timeSec) {
+      const double dt = p1.timeSec - p0.timeSec;
+      if (dt <= 0.0) {
+        return p1.angleDeg;
+      }
+      const double alpha = (tWrapped - p0.timeSec) / dt;
+      return p0.angleDeg + alpha * (p1.angleDeg - p0.angleDeg);
+    }
+  }
+  return REPEATING_SEQ[0].angleDeg;
+}
 
 bool parseStrictDouble(const char* str, double& outVal) {
   if (str == nullptr) {
@@ -276,6 +326,16 @@ void processCommandLine(char* line) {
     return;
   }
 
+  if (strcmp(lower, "q") == 0 || strcmp(lower, "seq") == 0 ||
+      strcmp(lower, "secuencia") == 0 || strcmp(lower, "rep") == 0 ||
+      strcmp(lower, "repeating") == 0) {
+    portENTER_CRITICAL(&valueMux);
+    cmdState.trajMode = TRAJ_REPEATING;
+    portEXIT_CRITICAL(&valueMux);
+    publishMessage("Modo de trayectoria: SECUENCIA REPETITIVA (24s, 30..90 deg)", true);
+    return;
+  }
+
   if (strncmp(lower, "t ", 2) == 0 || strncmp(lower, "rampa ", 6) == 0 ||
       strncmp(lower, "ramp ", 5) == 0 ||
       (lower[0] == 't' && (isdigit(static_cast<unsigned char>(lower[1])) || lower[1] == '.'))) {
@@ -423,6 +483,19 @@ const char* controllerName(int id) {
       return "0: Detenido";
   }
 }
+
+const char* trajectoryModeName(TrajectoryMode mode) {
+  switch (mode) {
+    case TRAJ_STEP:
+      return "ESCALON";
+    case TRAJ_RAMP:
+      return "RAMPA";
+    case TRAJ_REPEATING:
+      return "SECUENCIA";
+    default:
+      return "DESCONOCIDO";
+  }
+}
 }  // namespace
 
 void serial_reader_begin(HardwareSerial& serial, uint32_t baud) {
@@ -472,6 +545,7 @@ void serial_reader_print_menu() {
   serialPort->println(F("    <grados>    -> Atajo rapido para ref >= 5 (ej: 60, 120)"));
   serialPort->println(F("    e           -> Modo Escalon"));
   serialPort->println(F("    t [vel]     -> Modo Rampa [opcional deg/s] (ej: t 10)"));
+  serialPort->println(F("    q / seq     -> Modo Secuencia Repetitiva (24s, 30..90 deg)"));
   serialPort->println(F("    v <vel>     -> Cambiar velocidad de rampa [deg/s]"));
   serialPort->println(F("  [Visualizacion y Opciones]"));
   serialPort->println(F("    a / aw      -> Alternar anti-windup (ON/OFF)"));
@@ -494,7 +568,7 @@ void serial_reader_print_status() {
       controllerName(st.controllerId),
       st.targetRefDeg,
 
-      (st.trajMode == TRAJ_RAMP) ? "RAMPA" : "ESCALON",
+      trajectoryModeName(st.trajMode),
       st.rampRateDegPerSec,
 
       st.antiWindupEnabled ? "ON" : "OFF",
@@ -549,16 +623,39 @@ void serial_reader_force_stop(const char* reason) {
 
 void trajectory_sync_to_angle(double currentAngleDeg) {
   currentRefDeg = constrain(currentAngleDeg, MIN_REF_DEG, MAX_REF_DEG);
+  seqElapsedSec = 0.0;
+  seqLeadingIn = true;
 }
 
 double trajectory_update(double dtSec, double currentAngleDeg) {
   (void)currentAngleDeg;
   const SystemCommandState st = serial_reader_get_state();
+  const double safeDt = (dtSec > 0.0) ? dtSec : 0.0;
 
   if (st.trajMode == TRAJ_STEP) {
     currentRefDeg = st.targetRefDeg;
+  } else if (st.trajMode == TRAJ_REPEATING) {
+    if (seqLeadingIn) {
+      const double startDeg = REPEATING_SEQ[0].angleDeg;
+      const double step = st.rampRateDegPerSec * safeDt;
+      if (fabs(startDeg - currentRefDeg) <= step) {
+        currentRefDeg = startDeg;
+        seqLeadingIn = false;
+        seqElapsedSec = 0.0;
+      } else if (currentRefDeg < startDeg) {
+        currentRefDeg += step;
+      } else {
+        currentRefDeg -= step;
+      }
+    } else {
+      seqElapsedSec += safeDt;
+      if (seqElapsedSec >= REPEATING_SEQ_PERIOD_S) {
+        seqElapsedSec = fmod(seqElapsedSec, REPEATING_SEQ_PERIOD_S);
+      }
+      currentRefDeg = evaluateRepeatingSequence(seqElapsedSec);
+    }
   } else {
-    const double step = st.rampRateDegPerSec * dtSec;
+    const double step = st.rampRateDegPerSec * safeDt;
     if (currentRefDeg < st.targetRefDeg) {
       currentRefDeg += step;
       if (currentRefDeg > st.targetRefDeg) {

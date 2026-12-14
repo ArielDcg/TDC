@@ -66,7 +66,9 @@ void Hinf::Run(bool motorHabilitado) {
   const SystemCommandState st = serial_reader_get_state();
   const double rTheta = trajectory_update(HINF_TS_S, theta * RAD2DEG);
   const double rOmega =
-      (st.trajMode == TRAJ_RAMP) ? ((rTheta - rPrevRad) / HINF_TS_S) : 0.0;
+      (st.trajMode == TRAJ_RAMP || st.trajMode == TRAJ_REPEATING)
+          ? ((rTheta - rPrevRad) / HINF_TS_S)
+          : 0.0;
   rPrevRad = rTheta;
 
   // 2. Salida de control: u[k] = C_d * x[k] + D_d * e[k]

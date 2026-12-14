@@ -5,7 +5,8 @@
 enum TrajectoryMode : uint8_t
 {
     TRAJ_STEP = 0,
-    TRAJ_RAMP = 1
+    TRAJ_RAMP = 1,
+    TRAJ_REPEATING = 2
 };
 
 struct SystemCommandState
@@ -13,7 +14,7 @@ struct SystemCommandState
     // 0=STOP; 1=PID; 2/6=PI+D; 3/10=Hinf; 4/9=LQR-MRAC; 5/11/16=LQI-MRAC
     int controllerId;
     double targetRefDeg;       // [0.0 .. 178.0] grados
-    TrajectoryMode trajMode;   // TRAJ_STEP o TRAJ_RAMP
+    TrajectoryMode trajMode;   // TRAJ_STEP, TRAJ_RAMP o TRAJ_REPEATING
     double rampRateDegPerSec;  // velocidad de rampa [deg/s], por defecto 10.0
     bool teleplotEnabled;
     bool antiWindupEnabled;

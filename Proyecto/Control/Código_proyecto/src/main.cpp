@@ -28,7 +28,7 @@ void loop() {
   static TrajectoryMode lastTrajMode = st.trajMode;
 
   if (st.trajMode != lastTrajMode) {
-    if (st.trajMode == TRAJ_RAMP) {
+    if (st.trajMode == TRAJ_RAMP || st.trajMode == TRAJ_REPEATING) {
       trajectory_sync_to_angle(readAngle() / ANG_TO_DEG);
     }
     lastTrajMode = st.trajMode;
