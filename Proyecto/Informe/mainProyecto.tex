@@ -19,7 +19,7 @@
 \title{%
     \includegraphics[height=2.4cm]{LogoUnalpng.png}\\[0.35em]
     \textbf{Diseño, implementación y comparación de controladores PIDF, \texorpdfstring{$\mathcal{H}_\infty$}{H-infinito} y MRAC en un aeropéndulo}\\[0.2em]
-    {\large Modelado, caracterización experimental e implementación embebida en ESP32}%
+    {\large Modelado, caracterización experimental e implementación en ESP32}%
 }
 \author{%
     \IEEEauthorblockN{Samuel David Negrete Lancheros\IEEEauthorrefmark{1},
@@ -40,22 +40,30 @@
 \maketitle
 
 \begin{abstract}
-Este informe presenta el modelado, la caracterización experimental y la implementación en tiempo real de tres estrategias de control de posición angular sobre un aeropéndulo instrumentado con un microcontrolador ESP32 a $200\,\mathrm{Hz}$ ($T_s = 5\,\mathrm{ms}$): un controlador proporcional-integral-derivativo con filtro (PIDF), un controlador robusto $\mathcal{H}_\infty$ multivariable (MIMO) por sensibilidad mixta en forma modal sin reducción ($N = 7$), y un controlador adaptativo directo por modelo de referencia (MRAC) basado en LQR y su extensión integral LQI-MRAC. A partir del modelo rotacional no lineal y de los parámetros identificados mediante ensayos estáticos y de oscilación libre, se linealiza la planta alrededor de $\theta^* = 50^\circ$ (PIDF y MRAC) y de la región inestable $\theta^* = 125^\circ$ ($\mathcal{H}_\infty$ MIMO), incorporando la dinámica dominante del actuador ($\tau_{\mathrm{act}} = 0.06\,\mathrm{s}$). Se detallan la formulación continua, la discretización y las protecciones implementadas en el firmware (\textit{anti-windup} condicional, proyección paramétrica y corte por sobre-ángulo), dejando definida la metodología experimental para contrastar el desempeño y la robustez de los tres lazos.
+Este informe presenta el modelado, la caracterización experimental y la implementación en tiempo real de tres estrategias de control de posición angular sobre un aeropéndulo instrumentado con un microcontrolador ESP32 a $200\,\mathrm{Hz}$ ($T_s = 5\,\mathrm{ms}$): un controlador proporcional-integral-derivativo con filtro (PIDF), un controlador robusto $\mathcal{H}_\infty$ multivariable (MIMO) por sensibilidad mixta en forma modal sin reducción ($N = 7$), y un controlador adaptativo por modelo de referencia (MRAC) basado en LQR y su extensión integral LQI-MRAC. A partir del modelo rotacional no lineal y de los parámetros identificados mediante ensayos estáticos y de oscilación libre, se linealiza la planta alrededor de $\theta^* = 50^\circ$ (PIDF y MRAC) y de la región inestable $\theta^* = 125^\circ$ ($\mathcal{H}_\infty$ MIMO), incorporando la dinámica dominante del actuador ($\tau_{\mathrm{act}} = 0.06\,\mathrm{s}$). Se detallan la formulación continua, la discretización y las protecciones implementadas en el firmware (\textit{anti-windup} condicional, proyección paramétrica y corte por sobre-ángulo), dejando definida la metodología experimental para contrastar el desempeño y la robustez de los tres lazos.
 \end{abstract}
 
 \section{Objetivos}
-El objetivo general es diseñar, implementar en hardware embebido y comparar experimentalmente el desempeño de las estrategias de control PIDF, $\mathcal{H}_\infty$ MIMO y MRAC directo sobre un prototipo físico de aeropéndulo. De forma específica se busca:
+El objetivo general es diseñar, implementar y comparar experimentalmente el desempeño de las estrategias de control PIDF, $\mathcal{H}_\infty$ MIMO y MRAC sobre un prototipo físico de aeropéndulo. De forma específica se busca:
 \begin{enumerate}[itemsep=1pt]
     \item Consolidar el modelo dinámico no lineal, su caracterización experimental y su linealización en espacio de estados en $\theta^* = 50^\circ$ y $\theta^* = 125^\circ$.
-    \item Sintonizar e implementar un controlador PIDF discreto evaluando estabilidad multimodelo frente al retardo digital y ruido de cuantización.
+    \item Sintonizar e implementar un controlador PIDF discreto evaluando estabilidad.
     \item Sintetizar un controlador robusto $\mathcal{H}_\infty$ MIMO por sensibilidad mixta con escalamiento de velocidad, forma modal de orden $N = 7$ sin reducción, discretización por Tustin y \textit{anti-windup} selectivo.
-    \item Formular un controlador MRAC directo basado en LQR (y su extensión LQI-MRAC) con leyes de adaptación por Lyapunov, proyección paramétrica y \textit{anti-windup}, comparando las tres arquitecturas en la planta física.
+    \item Formular un controlador MRAC basado en LQR (y su extensión LQI-MRAC) con leyes de adaptación por Lyapunov, proyección paramétrica y \textit{anti-windup}, comparando las tres arquitecturas en la planta física.
 \end{enumerate}
 
 \section{Descripción del sistema, modelo y caracterización}
 
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.4\textwidth]{Proyecto/Informe/Imagenes/aeropendulo.eps}
+    \caption{Montaje del aeropéndulo}
+    \label{aeropendulo}
+\end{figure}
+
 \subsection{Plataforma electromecánica y arquitectura embebida}
-El prototipo físico consiste en un brazo rígido de acrílico cortado por láser con piezas auxiliares impresas en 3D, articulado sobre un eje de acero soportado por un rodamiento de bolas. En el extremo libre del brazo (radio $r$) se monta un micromotor DC con hélice accionado mediante un puente H a una frecuencia PWM de $20\,\mathrm{kHz}$ (resolución de $8\,\mathrm{bits}$, ciclo útil acotado a $[0, 100]\%$).
+El prototipo físico (Figura \ref{aeropendulo}) consiste en un brazo rígido de acrílico cortado por láser con piezas auxiliares impresas en 3D, articulado sobre un eje de acero soportado por un rodamiento de bolas. En el extremo libre del brazo (radio $r$) se monta un micromotor DC con hélice accionado mediante un puente H a una frecuencia PWM de $20\,\mathrm{kHz}$ (resolución de $8\,\mathrm{bits}$, ciclo útil acotado a $[0, 100]\%$).
 
 La adquisición y el lazo de control se ejecutan en un microcontrolador ESP32 con periodo de muestreo fijo $T_s = 5\,\mathrm{ms}$ ($200\,\mathrm{Hz}$) sobre un bus $\mathrm{I^2C}$ a $400\,\mathrm{kHz}$, integrando dos sensores:
 \begin{itemize}[itemsep=1pt]
@@ -93,16 +101,38 @@ El firmware unifica en una sola arquitectura seleccionable por puerto serie los 
 % [FIGURA PENDIENTE: fotografia del prototipo fisico y diagrama de cuerpo libre del aeropendulo]
 
 \subsection{Modelo no lineal y parámetros identificados}
-Por balance de momentos respecto al pivote, incorporando el par de empuje, la fricción viscosa equivalente, el término de fricción seca y el par gravitacional, junto con la dinámica dominante de primer orden del conjunto puente H--motor--hélice ($\tau_{\mathrm{act}}$), el modelo no lineal queda dado por:
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.4\textwidth]{Proyecto/Informe/Imagenes/dcl.eps}
+    \caption{Diagrama de cuerpo libre del aeropéndulo}
+    \label{dcl}
+\end{figure}
+
+Por balance de momentos respecto al pivote (Figura \ref{dcl}), incorporando el par de empuje, la fricción viscosa equivalente, el término de fricción seca y el par gravitacional, junto con la dinámica dominante de primer orden del conjunto puente H--motor--hélice ($\tau_{\mathrm{act}}$), el modelo no lineal queda dado por:
 \begin{equation}\label{eq:modelo_nl}
 \begin{aligned}
     I\ddot{\theta} + B r^2 \dot{\theta} + T_c \operatorname{sgn}(\dot{\theta}) + m g l_c \sin\theta &= r K_{uf} u_{\mathrm{act}}, \\
     \tau_{\mathrm{act}} \dot{u}_{\mathrm{act}} + u_{\mathrm{act}} &= u,
 \end{aligned}
 \end{equation}
-donde $u \in [0, 100]\%$ es el comando PWM y $u_{\mathrm{act}}$ el porcentaje efectivo de empuje. En simulación realista la función signo se suaviza como $\tanh(\dot{\theta}/0.05)$.
+donde $u \in [0, 100]\%$ es el comando PWM y $u_{\mathrm{act}}$ el porcentaje efectivo de empuje.
 
-La caracterización experimental siguió dos etapas: primero, ensayos de decaimiento en oscilación libre con el motor apagado permitieron ajustar la envolvente exponencial y el momento de inercia efectivo ($I = 3.2\,I_{\mathrm{CAD}}$, $B_0 = 0.0041\,\mathrm{N\cdot s/m}$); segundo, barridos estáticos de PWM en equilibrio ($F^* = \frac{m g l_c}{r}\sin\theta^*$) arrojaron la ganancia lineal $K_{uf} = 9.2568\times 10^{-4}\,\mathrm{N/\%PWM}$. Al validar el modelo en lazo abierto frente a escalones dinámicos de PWM con la hélice girando, se ajustó el amortiguamiento efectivo a $B = 6 B_0 = 0.0246\,\mathrm{N\cdot s/m}$, alcanzando un error cuadrático medio (RMSE) de $2.34^\circ$ respecto a la planta física. La Tabla~\ref{tab:parametros} consolida todos los parámetros empleados en diseño y simulación.
+La caracterización experimental siguió dos etapas: primero (Figura \ref{Envolvente}), ensayos de decaimiento en oscilación libre con el motor apagado permitieron ajustar la envolvente exponencial y el momento de inercia efectivo ($I = 3.2\,I_{\mathrm{CAD}}$, $B_0 = 0.0041\,\mathrm{N\cdot s/m}$); segundo (Figura \ref{Gráfica_Prueba_Ascendente_Descendente}), barridos estáticos de PWM en equilibrio ($F^* = \frac{m g l_c}{r}\sin\theta^*$) arrojaron la ganancia lineal $K_{uf} = 9.2568\times 10^{-4}\,\mathrm{N/\%PWM}$. Al validar el modelo en lazo abierto frente a escalones dinámicos de PWM con la hélice girando, se ajustó el amortiguamiento efectivo a $B = 6 B_0 = 0.0246\,\mathrm{N\cdot s/m}$, alcanzando un error cuadrático medio (RMSE) de $2.34^\circ$ respecto a la planta física. La Tabla~\ref{tab:parametros} consolida todos los parámetros empleados en diseño y simulación.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.4\textwidth]{Proyecto/Informe/Imagenes/Envolvente.eps}
+    \caption{Validación coeficiente de fricción Viscosa}
+    \label{Envolvente}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.4\textwidth]{Proyecto/Informe/Imagenes/Gráfica_Prueba_Ascendente_Descendente.eps}
+    \caption{Validación de ganancia Kuf lineal}
+    \label{Gráfica_Prueba_Ascendente_Descendente}
+\end{figure}
 
 \begin{table}[!t]
 \centering
@@ -165,6 +195,13 @@ Además del polo del actuador $\tau_{\mathrm{act}} = 0.06\,\mathrm{s}$, el lazo 
 
 La elección de $N$ establece un compromiso directo entre el margen de fase (que degrada si $N$ es bajo) y la sensibilidad al ruido de cuantización del encoder AS5600: un salto de $1\,\mathrm{LSB}$ provoca un pulso derivativo de amplitud $\Delta u_{\mathrm{1LSB}} = \frac{K_d N}{1 + N T_s}\,\Delta\theta_{\mathrm{LSB}}$.
 
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/pidsimulink.eps}
+    \caption{Modelo implementado en Simulink con controlador PIDF} 
+    \label{pidsimulink}
+\end{figure}
+
 \subsection{Discretización e implementación en ESP32}
 En el ESP32 ($T_s = 5\,\mathrm{ms}$), la acción integral usa integración rectangular y la acción derivativa filtrada usa Euler hacia atrás sobre el error $e[k] = \theta_{\mathrm{ref}}[k] - \theta[k]$:
 \begin{equation}\label{eq:pid_disc}
@@ -178,6 +215,7 @@ Para prevenir la saturación prolongada del integrador ante escalones grandes, s
 Como sintonización final se adopta el ajuste fino denominado PID~1a: $K_p = 98.0$, $K_i = 150.0$, $K_d = 14.5$ y $N = 150\,\mathrm{rad/s}$ ($\Delta u_{\mathrm{1LSB}} \approx 1.91\%\,\mathrm{PWM}$). Este ajuste parte de la línea base previa ($K_p = 94.008$, $K_i = 188.016$, $K_d = 11.751$) y aumenta el margen de fase en $\theta^* \in [10^\circ, 165^\circ]$ y reduce a la mitad el tiempo de establecimiento en $120^\circ$, sin inestabilizar el lazo en todo el rango evaluado.
 
 % [FIGURA PENDIENTE: diagramas de Bode / sensibilidad S(z) multimodelo y respuesta temporal del PIDF]
+
 
 \section{Controlador robusto \texorpdfstring{$\mathcal{H}_\infty$}{H-infinito} MIMO}
 
@@ -217,13 +255,21 @@ con $e[k] = [r_\theta[k] - \theta[k],\; r_\omega[k] - \dot{\theta}[k]]^T$. En \t
 % [FIGURA PENDIENTE: valores singulares S_theta, KS, T_theta vs 1/W_i y margenes de L(s)]
 % [FIGURA PENDIENTE: respuesta temporal simulada y experimental del controlador H-infinito]
 
-\section{Control adaptativo por modelo de referencia (MRAC directo)}
+\section{Control adaptativo por modelo de referencia (MRAC)}
 
 \subsection{Modelo de referencia basado en LQR}
 Tomando el modelo incremental de segundo orden \eqref{eq:ss_2ord}, se define un comportamiento ideal mediante un regulador lineal cuadrático (LQR) con matrices de costo $Q_{\mathrm{LQR}} = \operatorname{diag}(100, 10)$ y $R_{\mathrm{LQR}} = 0.1$, obteniendo la ganancia nominal $K_{\mathrm{LQR}} = [7.6466,\; 7.7190]$ y el prefiltro de ganancia unitaria en estado estacionario:
 \begin{equation}\label{eq:kfiltro}
     K_f = -\Bigl(C_{\mathrm{ss}}(A_{\mathrm{ss}} - B_{\mathrm{ss}}K_{\mathrm{LQR}})^{-1} B_{\mathrm{ss}}\Bigr)^{-1} = 69.2121.
 \end{equation}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqrsimulink.eps}
+    \caption{Modelo implementado en Simulink con controlador LQR} 
+    \label{lqrsimulink}
+\end{figure}
+
 El modelo de referencia deseado obedece a:
 \begin{equation}\label{eq:mod_ref}
 \begin{aligned}
@@ -234,7 +280,7 @@ El modelo de referencia deseado obedece a:
 donde $\rho(t) = r(t) - \theta^*$ es la referencia incremental y $A_m$ es Hurwitz por construcción.
 
 \subsection{Ley de control y adaptación por Lyapunov}
-La ley de control MRAC directo ajusta en línea las ganancias de realimentación de estados $K_x(t) = [k_1(t),\; k_2(t)]^T$ y el prefiltro $k_f(t)$ alrededor del equilibrio nominal $u_0$:
+La ley de control MRAC ajusta en línea las ganancias de realimentación de estados $K_x(t) = [k_1(t),\; k_2(t)]^T$ y el prefiltro $k_f(t)$ alrededor del equilibrio nominal $u_0$:
 \begin{equation}\label{eq:mrac_u}
     u(t) = u_0 - K_x^T(t)\,x(t) + k_f(t)\,\rho(t),
 \end{equation}
@@ -252,6 +298,20 @@ con $\Gamma_x = \operatorname{diag}(\gamma_{x1}, \gamma_{x2}) \succ 0$ y $\gamma
 \end{equation}
 garantizando $\dot{V} = -e_m^T e_m \le 0$. Como $V(t)$ es decreciente y acotada inferiormente, $e_m$, $\tilde{K}_x$ y $\tilde{k}_f$ permanecen acotados; con referencias acotadas se cumple $\dot{e}_m \in \mathcal{L}_\infty$ y, por el lema de Barbalat, $e_m(t) \to 0$ asintóticamente \cite{slotine}.
 
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqimracsimulink.eps}
+    \caption{Modelo implementado en Simulink con controlador LQR - MRAC} 
+    \label{lqimracsimulink}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqimracsimulink.eps}
+    \caption{Modelo implementado en Simulink con controlador LQR - MRAC} 
+    \label{lqimracsimulink}
+\end{figure}
+
 \subsection{Implementación en ESP32 y extensión LQI-MRAC}
 Para la implementación embebida a $T_s = 5\,\mathrm{ms}$ (\texttt{MRAC.cpp}), el modelo de referencia \eqref{eq:mod_ref} se discretiza exactamente mediante retención de orden cero (ZOH), mientras que las leyes \eqref{eq:mrac_laws} se integran por Euler explícito inicializando en $(K_{\mathrm{LQR}}^T, K_f)$ con tasas base $\Gamma_x = \operatorname{diag}(1000, 300)$ y $\gamma_f = 10^5$ (escalables en línea junto con la desactivación de la adaptación para evaluar el LQR fijo). Ante saturación o ruido del BMI160, se aplica congelamiento en saturación ($u_{\mathrm{raw}} \notin [0, 100]\%$) y proyección paramétrica ($k_1 \in [-50, 200]$, $k_2 \in [0, 80]$, $k_f \in [0, 250]$).
 
@@ -264,42 +324,7 @@ Para contrastar objetivamente las tres estrategias sobre la misma planta física
 
 La Tabla~\ref{tab:comparacion_cuant} dispone la matriz de métricas cuantitativas para la evaluación final en banco, y la Tabla~\ref{tab:comparacion_cual} resume los compromisos estructurales observados entre las tres arquitecturas.
 
-\begin{table}[!t]
-\centering
-\caption{Comparación cuantitativa de desempeño experimental \pend{pendiente datos finales}.}
-\label{tab:comparacion_cuant}
-\footnotesize
-\setlength{\tabcolsep}{2.5pt}
-\begin{tabular}{@{}lccccc@{}}
-\toprule
-\textbf{Control.} & \textbf{Ord. / Sens.} & $t_s\,(2\%)$ & $M_p$ & $e_{\mathrm{RMS}}$ & $\Delta u_{\mathrm{RMS}}$ \\
- & & [s] & [\%] & [$^\circ$] & [\%PWM] \\
-\midrule
-PIDF                 & 2 / AS5600         & \pend{--} & \pend{--} & \pend{--} & \pend{--} \\
-$\mathcal{H}_\infty$ MIMO & 7 / AS+BMI160 & \pend{--} & \pend{--} & \pend{--} & \pend{--} \\
-LQR/LQI-MRAC         & 5--6 / AS+BMI160   & \pend{--} & \pend{--} & \pend{--} & \pend{--} \\
-\bottomrule
-\end{tabular}
-\end{table}
 
-\begin{table}[!t]
-\centering
-\caption{Síntesis comparativa de arquitectura y compromisos en ESP32.}
-\label{tab:comparacion_cual}
-\renewcommand{\arraystretch}{1.15}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
-\toprule
-\textbf{Criterio} & \textbf{PIDF (1a)} & \textbf{$\mathcal{H}_\infty$ MIMO} & \textbf{MRAC directo} \\
-\midrule
-Sintonización & LGR/Bode multimodelo (98, 150, 14.5, 150) & Pesos $W_1, W_2, W_3$ en $\theta^*=125^\circ$ + $S_{\mathrm{out}}$ & LQR/LQI ($Q, R$) + tasas $\Gamma$ en $\theta^*=50^\circ$ \\
-Sensibilidad a ruido & Moderada (ajustable vía $N$) & Baja (atenuación en $W_2, W_3$) & Depende de $\Gamma$ y BMI160 \\
-Manejo no lineal & Integral + clamping & Modo $x_1$ + clamping & Adaptación + proyección + clamping \\
-Costo en ESP32 & Mínimo ($4$ escalares) & Medio (modal $7\times 7$) & Bajo--medio ($5\text{--}6$ estados) \\
-\bottomrule
-\end{tabularx}
-\end{table}
 
 % [FIGURA PENDIENTE (figure*): comparacion superpuesta de theta(t) y senal PWM u(t) para PIDF, H-inf y MRAC]
 
