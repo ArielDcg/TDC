@@ -326,45 +326,268 @@ Para la implementación embebida a $T_s = 5\,\mathrm{ms}$, el modelo de referenc
 
 \subsection{Modificación LQI}
 
+Partiendo del modelo incremental de segundo orden
+\eqref{eq:ss_2ord}, se define un estado adicional $\xi$ como
+la integral del error entre la referencia angular y la posición
+de la planta:
+
+\begin{equation}\label{eq:lqi_integral}
+    \xi(t) = \int_0^t
+    \left(\rho(\tau)-C_{\mathrm{ss}}x(\tau)\right)d\tau,
+\end{equation}
+
+donde $C_{\mathrm{ss}} = [1,\;0]$ y
+$\rho(t)=r(t)-\theta^*$.
+
+Derivando \eqref{eq:lqi_integral} respecto al tiempo,
+se obtiene:
+
+\begin{equation}
+    \dot{\xi} = \rho-C_{\mathrm{ss}}x.
+\end{equation}
+
+De esta manera, se introduce el vector de estados aumentado:
+
+\begin{equation}\label{eq:lqi_xa}
+    x_a =
+    \begin{bmatrix}
+        x\\
+        \xi
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+        \theta-\theta^*\\
+        \dot{\theta}\\
+        \xi
+    \end{bmatrix}.
+\end{equation}
+
+Agrupando las ecuaciones del modelo incremental y la dinámica
+del integrador, se obtiene:
+
+\begin{equation}\label{eq:lqi_aug_full}
+\begin{aligned}
+    \begin{bmatrix}
+        \dot{x}\\
+        \dot{\xi}
+    \end{bmatrix}
+    &=
+    \begin{bmatrix}
+        A_{\mathrm{ss}} & 0_{2\times1}\\
+        -C_{\mathrm{ss}} & 0
+    \end{bmatrix}
+    \begin{bmatrix}
+        x\\
+        \xi
+    \end{bmatrix}\\
+    &\quad+
+    \begin{bmatrix}
+        B_{\mathrm{ss}}\\
+        0
+    \end{bmatrix}\Delta u
+    +
+    \begin{bmatrix}
+        0\\
+        0\\
+        1
+    \end{bmatrix}\rho.
+\end{aligned}
+\end{equation}
+
+El modelo aumentado se expresa de forma compacta como:
+
+\begin{equation}\label{eq:lqi_aug}
+    \dot{x}_a=A_ax_a+B_a\Delta u+E_a\rho,
+\end{equation}
+
+donde:
+
+\begin{equation}\label{eq:lqi_matrices}
+\begin{aligned}
+    A_a &=
+    \begin{bmatrix}
+        A_{\mathrm{ss}} & 0_{2\times1}\\
+        -C_{\mathrm{ss}} & 0
+    \end{bmatrix},\\
+    B_a &=
+    \begin{bmatrix}
+        B_{\mathrm{ss}}\\
+        0
+    \end{bmatrix},
+    \qquad
+    E_a =
+    \begin{bmatrix}
+        0\\
+        0\\
+        1
+    \end{bmatrix}.
+\end{aligned}
+\end{equation}
+
+De manera análoga al diseño LQR, se plantea un índice de
+desempeño cuadrático que penaliza tanto los estados aumentados
+como el esfuerzo de control:
+
+\begin{equation}\label{eq:lqi_cost}
+    J_a=\int_0^\infty
+    \left(x_a^TQ_ax_a+\Delta u^TR_a\Delta u\right)dt.
+\end{equation}
+
+La matriz de ponderación del sistema aumentado se construye
+a partir de las ponderaciones utilizadas en el diseño LQR:
+
+\begin{equation}
+    Q_a=
+    \begin{bmatrix}
+        Q_{\mathrm{LQR}} & 0\\
+        0 & q_i
+    \end{bmatrix}
+    =\operatorname{diag}(100,10,q_i),
+    \qquad R_a=0.1,
+\end{equation}
+
+donde $q_i>0$ representa la ponderación asociada al estado
+integral. Un incremento de este parámetro aumenta la
+penalización del error acumulado, modificando la dinámica
+de seguimiento y el esfuerzo requerido por el actuador.
+
+La síntesis del regulador aumentado se realiza mediante
+la solución de la ecuación algebraica de Riccati:
+
+\begin{equation}\label{eq:lqi_riccati}
+\begin{aligned}
+    A_a^TS_a+S_aA_a
+    -S_aB_aR_a^{-1}B_a^TS_a
+    +Q_a=0.
+\end{aligned}
+\end{equation}
+
+A partir de la solución estabilizante $S_a$, la ganancia
+óptima del controlador LQI queda definida como:
+
+\begin{equation}\label{eq:lqi_gain}
+    K_{\mathrm{LQI}}=R_a^{-1}B_a^TS_a
+    =
+    \begin{bmatrix}
+        k_{1,0} & k_{2,0} & k_{i,0}
+    \end{bmatrix}.
+\end{equation}
+
+Por tanto, la nueva ley de control se expresa como:
+
+\begin{equation}\label{eq:lqi_u}
+\begin{aligned}
+    u(t)&=u_0-K_{\mathrm{LQI}}x_a(t)\\
+        &=u_0-k_{1,0}x_1-k_{2,0}x_2-k_{i,0}\xi.
+\end{aligned}
+\end{equation}
+
+Para el diseño inicial, utilizando
+$Q_a=\operatorname{diag}(100,10,10)$ y $R_a=0.1$,
+se obtiene:
+
+\begin{equation}
+    K_{\mathrm{LQI}}\approx
+    \begin{bmatrix}
+        9.2812 & 7.8596 & -10.0000
+    \end{bmatrix}.
+\end{equation}
+
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqisimulink.eps}
-    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \includegraphics[width=0.9\linewidth]
+    {Proyecto/Informe/Imagenes/lqisimulink.eps}
+    \caption{Modelo implementado en Simulink con
+    controlador LQI.}
     \label{lqisimulink}
-\end{figure}
+\end{figure} 
+
+
+\subsection{Simulación e implementación del LQI-MRAC}
 
 \begin{figure}[h]
     \centering
     \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqimracsimulink.eps}
-    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \caption{Modelo implementado en Simulink con
+    controlador LQI - MRAC.} 
     \label{lqimracsimulink}
 \end{figure}
+
+Una vez obtenidas las ganancias nominales del controlador
+LQI, se sigue el mismo procedimiento empleado en el diseño
+del LQR-MRAC para establecer las leyes de adaptación mediante
+el método de Lyapunov. La principal diferencia radica en la
+incorporación del estado integral del error de seguimiento,
+por lo que el modelo de referencia se construye a partir del
+sistema aumentado en lazo cerrado:
+
+\begin{equation}
+    \dot{x}_{m,a}=A_{m,a}x_{m,a}+B_{m,a}\rho,
+\end{equation}
+
+donde las matrices del modelo de referencia son:
+
+\begin{equation}
+\begin{aligned}
+    A_{m,a}&=A_a-B_aK_{\mathrm{LQI}},\\
+    B_{m,a}&=E_a,\\
+    C_{m,a}&=I_3, \qquad D_{m,a}=0_{3\times1}.
+\end{aligned}
+\end{equation}
+
+Resolviendo la ecuación de Lyapunov para el nuevo
+modelo de referencia y siguiendo el procedimiento de adaptación desarrollado
+para el LQR-MRAC, se obtiene la ley de actualización
+de las ganancias del sistema aumentado:
+
+\begin{equation}\label{eq:lqimrac_adaptation}
+    \boxed{
+    \dot{K}_a=-\Gamma_a x_a e_{m,a}^TP_aB_a
+    }.
+\end{equation}
+
+Con esta modificación, en simulación (Figura \ref{simu_lqimrac}) e implementación física (se discretizo de forma similar al LQR-MRAC) se evidencio que la acción integral permite compensar
+perturbaciones constantes y diferencias entre el valor
+nominal de equilibrio y el requerido por la planta física, adicionalmente se verifico saturación (Figura \ref{pwm_lqi}) y la evolución de las ganancias de adaptación (Figura \ref{ganancias}), donde se comprobó que dado el ruido de medición o perturbaciones, existe el fenómeno de deriva de las ganancias dado que se comportan como un integrador. 
 
 \begin{figure}[h]
     \centering
     \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac.eps}
-    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \caption{Simulación modelo con LQI y LQI - MRAC cambio de referencia de $50^o$ a $70^o$} 
     \label{simu_lqimrac}
 \end{figure}
 
 \begin{figure}[h]
     \centering
     \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/pwm_lqi.eps}
-    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \caption{Simulación señal de control con LQI y LQI - MRAC cambio de referencia de $50^o$ a $70^o$} 
     \label{pwm_lqi}
 \end{figure}
 
 \begin{figure}[h]
     \centering
     \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/ganancias.eps}
-    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \caption{Simulación ganancias de adaptación con LQI y LQI - MRAC cambio de referencia de $50^o$ a $70^o$ con ruido de medición} 
     \label{ganancias}
 \end{figure}
+
+Finalmente,
+se realizó una comparación de su desempeño ante diferentes
+referencias angulares. Como se observa en la
+Figura \ref{simu-lqimarac120.eps}, el controlador LQI
+presenta limitaciones en el seguimiento de referencias
+alejadas del punto de operación, mientras que el
+LQI-MRAC logra mejorar el seguimiento gracias a la
+adaptación de sus ganancias. Estos resultados evidencian
+la necesidad de incorporar la estrategia adaptativa,
+puesto que la acción integral por sí sola no resulta
+suficiente para compensar las variaciones en la dinámica
+no lineal de la planta.
 
 \begin{figure}[h]
     \centering
     \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac120.eps}
-    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $120^o$} 
     \label{simu-lqimarac120.eps}
 \end{figure}
 
