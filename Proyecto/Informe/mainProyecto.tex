@@ -226,6 +226,13 @@ Como sintonización final se adopta el ajuste fino denominado PID~1a: $K_p = 98.
     \label{fig:pid_paso}
 \end{figure}
 
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/PID_posicion_referencia.eps}
+    \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/PID_control_saturado.eps}
+    \caption{Respuesta al escalón $0^\circ \to 120^\circ$ y esfuerzo PWM del PIDF en la planta ($T_s = 5\,\mathrm{ms}$).}
+    \label{fig:pid_paso}
+\end{figure}
 
 \section{Controlador robusto \texorpdfstring{$\mathcal{H}_\infty$}{H-infinito} MIMO}
 
@@ -273,6 +280,14 @@ con $e[k] = [r_\theta[k] - \theta[k],\; r_\omega[k] - \dot{\theta}[k]]^T$. En \t
     \centering
     \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/hinf_respuesta_informe.pdf}
     \caption{Simulación no lineal discreta del controlador $\mathcal{H}_\infty$ MIMO ($T_s = 5\,\mathrm{ms}$, AS5600, BMI160 y \textit{anti-windup}).}
+    \label{fig:hinf_respuesta}
+\end{figure}
+
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/H_infinito_posicion_referencia.eps}
+    \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/H_infinito_control_saturado.eps}
+    \caption{Implementación en la planta del controlador $\mathcal{H}_\infty$ MIMO ($T_s = 5\,\mathrm{ms}$, AS5600, BMI160 y \textit{anti-windup}).}
     \label{fig:hinf_respuesta}
 \end{figure}
 
