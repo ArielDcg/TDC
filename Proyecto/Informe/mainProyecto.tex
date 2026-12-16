@@ -298,12 +298,10 @@ con $\Gamma_x = \operatorname{diag}(\gamma_{x1}, \gamma_{x2}) \succ 0$ y $\gamma
 \end{equation}
 garantizando $\dot{V} = -e_m^T e_m \le 0$. Como $V(t)$ es decreciente y acotada inferiormente, $e_m$, $\tilde{K}_x$ y $\tilde{k}_f$ permanecen acotados; con referencias acotadas se cumple $\dot{e}_m \in \mathcal{L}_\infty$ y, por el lema de Barbalat, $e_m(t) \to 0$ asintóticamente \cite{slotine}.
 
-\begin{figure}[h]
-    \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqimracsimulink.eps}
-    \caption{Modelo implementado en Simulink con controlador LQR - MRAC} 
-    \label{lqimracsimulink}
-\end{figure}
+\subsection{Simulación e implementación}
+Para la implementación embebida a $T_s = 5\,\mathrm{ms}$, el modelo de referencia \eqref{eq:mod_ref} se discretiza exactamente mediante retención de orden cero (ZOH), mientras que las leyes \eqref{eq:mrac_laws} se integran por Euler explícito inicializando en $(K_{\mathrm{LQR}}^T, K_f)$ con tasas base $\Gamma_x = \operatorname{diag}(1000, 300)$ y $\gamma_f = 10^5$ (escalables en línea junto con la desactivación de la adaptación para evaluar el LQR fijo). Ante saturación o ruido del BMI160, se aplica congelamiento en saturación ($u_{\mathrm{raw}} \notin [0, 100]\%$) y proyección paramétrica ($k_1 \in [-50, 200]$, $k_2 \in [0, 80]$, $k_f \in [0, 250]$).
+
+ Siguiendo esto, el LQR y LQR - MRAC fueron simulados en \textbf{Matlab/Simulink}, donde se observo que lejos del punto de operación el LQR no puede seguir la referencia, sin embargo el LQR - MRAC si, gracias a la adaptación (Figura \ref{simu_lqrmrac}), por lo que se implemento en la planta física y se encontró que ambos controladores poseen error de estado estacionario en el punto de operación $50^\circ$ (Figura \ref{comparacion_LQR_vs_MRAC_ref50}), el LQR - MRAC menos que el LQR, puesto que existe cierta incertidumbre al obtener los parámetros de la planta real y no existe algún factor que corrija el error de estado estacionario, por tanto para mejorar el desempeño se plante adicionar una acción integral a este error o LQI.       
 
 \begin{figure}[h]
     \centering
@@ -312,12 +310,63 @@ garantizando $\dot{V} = -e_m^T e_m \le 0$. Como $V(t)$ es decreciente y acotada 
     \label{lqimracsimulink}
 \end{figure}
 
-\subsection{Implementación en ESP32 y extensión LQI-MRAC}
-Para la implementación embebida a $T_s = 5\,\mathrm{ms}$ (\texttt{MRAC.cpp}), el modelo de referencia \eqref{eq:mod_ref} se discretiza exactamente mediante retención de orden cero (ZOH), mientras que las leyes \eqref{eq:mrac_laws} se integran por Euler explícito inicializando en $(K_{\mathrm{LQR}}^T, K_f)$ con tasas base $\Gamma_x = \operatorname{diag}(1000, 300)$ y $\gamma_f = 10^5$ (escalables en línea junto con la desactivación de la adaptación para evaluar el LQR fijo). Ante saturación o ruido del BMI160, se aplica congelamiento en saturación ($u_{\mathrm{raw}} \notin [0, 100]\%$) y proyección paramétrica ($k_1 \in [-50, 200]$, $k_2 \in [0, 80]$, $k_f \in [0, 250]$).
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/simu_lqrmrac.eps}
+    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \label{simu_lqrmrac}
+\end{figure}
 
-Adicionalmente, el firmware incorpora la variante \textbf{LQI-MRAC} (\texttt{LQIMRAC.cpp}) sobre el estado aumentado $x_a = [\theta - \theta^*,\; \dot{\theta},\; \xi]^T$, donde $\dot{\xi} = \rho - x_1$ se integra trapezoidalmente y $u = u_0 - K_a^T x_a$. Con $Q_{\mathrm{LQI}} = \operatorname{diag}(100, 10, 1000)$, $R_{\mathrm{LQI}} = 0.1$ y $\Gamma_a = \operatorname{diag}(1000, 300, 1000)$, el ESP32 resuelve en línea la CARE por iteración de Kleinman, la ecuación de Lyapunov $3\times 3$ y la discretización ZOH del modelo de referencia, aplicando \textit{anti-windup} condicional en $\xi$ y proyección ($k_1 \in [0, 100]$, $k_2 \in [0, 60]$, $k_i \in [-60, 0]$).
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/comparacion_LQR_vs_MRAC_ref50.pdf}
+    \caption{Implementación física con LQR y LQR - MRAC con LQR y LQR - MRAC referencia de $50^o$} 
+    \label{comparacion_LQR_vs_MRAC_ref50}
+\end{figure}
 
-% [FIGURA PENDIENTE: seguimiento theta vs theta_m y evolucion temporal de k1, k2, kf en MRAC]
+\subsection{Modificación LQI}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqisimulink.eps}
+    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \label{lqisimulink}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqimracsimulink.eps}
+    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \label{lqimracsimulink}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac.eps}
+    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \label{simu_lqimrac}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/pwm_lqi.eps}
+    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \label{pwm_lqi}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/ganancias.eps}
+    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \label{ganancias}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac120.eps}
+    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \label{simu-lqimarac120.eps}
+\end{figure}
 
 \section{Resultados experimentales y comparación}
 Para contrastar objetivamente las tres estrategias sobre la misma planta física, se emplea un protocolo unificado de prueba compuesto por escalones consecutivos de referencia en la región linealizada y más allá del equilibrio vertical ($45^\circ \to 65^\circ \to 90^\circ \to 120^\circ$), seguidos de una rampa hasta $155^\circ$, registrando $\theta_{\mathrm{ref}}$, $\theta$, $\dot{\theta}$ y $u_{\mathrm{PWM}}$ mediante telemetría serie.
