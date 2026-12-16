@@ -231,7 +231,7 @@ Como sintonización final se adopta el ajuste fino denominado PID~1a: $K_p = 98.
     \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/PID_posicion_referencia.eps}
     \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/PID_control_saturado.eps}
     \caption{Respuesta al escalón $0^\circ \to 120^\circ$ y esfuerzo PWM del PIDF en la planta ($T_s = 5\,\mathrm{ms}$).}
-    \label{fig:pid_paso}
+    \label{fig:pid_paso_planta}
 \end{figure}
 
 \section{Controlador robusto \texorpdfstring{$\mathcal{H}_\infty$}{H-infinito} MIMO}
@@ -276,12 +276,12 @@ Gracias a los polos limpios de $W_2$ y $W_3$ ($250\text{--}350\,\mathrm{rad/s}$)
 \end{equation}
 con $e[k] = [r_\theta[k] - \theta[k],\; r_\omega[k] - \dot{\theta}[k]]^T$. En \texttt{Hinf.cpp}, la salida se satura en $[0, 100]\%\,\mathrm{PWM}$ y los modos rápidos $x_{2\dots 7}$ siempre evolucionan, congelando únicamente $x_1$ ante saturación en el mismo sentido que $C_{d,1} x_1$. En simulación discreta realista ($12\,\mathrm{bits}$, BMI160 a $18.4\,\mathrm{Hz}$, PWM $8\,\mathrm{bits}$), este \textit{anti-windup} selectivo reduce el sobreimpulso en $0\to 90^\circ$ de $19.17\%$ a $0.00\%$ ($t_s = 0.83\,\mathrm{s}$) y estabiliza escalones grandes ($0\to 120^\circ$: $t_s = 0.60\,\mathrm{s}$, $\mathrm{OS} = 0.39\%$; $0\to 155^\circ$: $t_s = 1.02\,\mathrm{s}$, $\mathrm{OS} = 2.67\%$) que divergen sin protección. La Figura~\ref{fig:hinf_singulares} verifica el cumplimiento de los pesos de diseño y la Figura~\ref{fig:hinf_respuesta} muestra el seguimiento en simulación no lineal discreta hasta $155^\circ$.
 
-\begin{figure}[!t]
+\begin{figure*}[!t]
     \centering
-    \includegraphics[width=0.74\linewidth]{Proyecto/Informe/Imagenes/hinf_singulares_informe.pdf}
-    \caption{Valores singulares de $S_\theta$, $KS_\theta$, $T_\theta$ y $T_\omega$ frente a las inversas de sus pesos de ponderación.}
+    \includegraphics[width=0.92\textwidth]{Proyecto/Informe/Imagenes/hinf_singulares_informe.pdf}
+    \caption{Valores singulares de $S_\theta$, $S_\omega$, esfuerzo de control escalado $K_s S_{0,s}$ ($KS_\theta$ y $\beta^{-1}KS_\omega$ bajo la misma cota $1/W_2$), $T_\theta$ y $T_\omega$ frente a las inversas de sus pesos de ponderación.}
     \label{fig:hinf_singulares}
-\end{figure}
+\end{figure*}
 
 \begin{figure}[!t]
     \centering
@@ -295,7 +295,7 @@ con $e[k] = [r_\theta[k] - \theta[k],\; r_\omega[k] - \dot{\theta}[k]]^T$. En \t
     \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/H_infinito_posicion_referencia.eps}
     \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/H_infinito_control_saturado.eps}
     \caption{Implementación en la planta del controlador $\mathcal{H}_\infty$ MIMO ($T_s = 5\,\mathrm{ms}$, AS5600, BMI160 y \textit{anti-windup}).}
-    \label{fig:hinf_respuesta}
+    \label{fig:hinf_planta}
 \end{figure}
 
 \section{Control adaptativo por modelo de referencia (MRAC)}
