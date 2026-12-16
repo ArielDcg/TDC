@@ -57,7 +57,7 @@ El objetivo general es diseñar, implementar y comparar experimentalmente el des
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.4\textwidth]{Proyecto/Informe/Imagenes/aeropendulo.eps}
+    \includegraphics[width=0.33\textwidth]{Proyecto/Informe/Imagenes/aeropendulo.eps}
     \caption{Montaje del aeropéndulo}
     \label{aeropendulo}
 \end{figure}
@@ -102,7 +102,7 @@ La rutina de seguridad a $500\,\mathrm{Hz}$ apaga el actuador si $\theta > 180^\
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.4\textwidth]{Proyecto/Informe/Imagenes/dcl.eps}
+    \includegraphics[width=0.33\textwidth]{Proyecto/Informe/Imagenes/dcl.eps}
     \caption{Diagrama de cuerpo libre del aeropéndulo}
     \label{dcl}
 \end{figure}
@@ -120,14 +120,14 @@ La caracterización experimental siguió dos etapas: primero (Figura \ref{Envolv
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.4\textwidth]{Proyecto/Informe/Imagenes/Envolvente.eps}
+    \includegraphics[width=0.33\textwidth]{Proyecto/Informe/Imagenes/Envolvente.eps}
     \caption{Validación coeficiente de fricción Viscosa}
     \label{Envolvente}
 \end{figure}
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.4\textwidth]{Proyecto/Informe/Imagenes/Gráfica_Prueba_Ascendente_Descendente.eps}
+    \includegraphics[width=0.33\textwidth]{Proyecto/Informe/Imagenes/Gráfica_Prueba_Ascendente_Descendente.eps}
     \caption{Validación de ganancia Kuf lineal}
     \label{Gráfica_Prueba_Ascendente_Descendente}
 \end{figure}
@@ -193,9 +193,9 @@ Además del polo del actuador $\tau_{\mathrm{act}} = 0.06\,\mathrm{s}$, el lazo 
 
 La elección de $N$ establece un compromiso directo entre el margen de fase (que degrada si $N$ es bajo) y la sensibilidad al ruido de cuantización del encoder AS5600: un salto de $1\,\mathrm{LSB}$ provoca un pulso derivativo de amplitud $\Delta u_{\mathrm{1LSB}} = \frac{K_d N}{1 + N T_s}\,\Delta\theta_{\mathrm{LSB}}$.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/pidsimulink.eps}
+    \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/pidsimulink.eps}
     \caption{Modelo implementado en Simulink con controlador PIDF} 
     \label{pidsimulink}
 \end{figure}
@@ -214,14 +214,14 @@ Como sintonización final se adopta el ajuste fino denominado PID~1a: $K_p = 98.
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=0.88\linewidth]{Proyecto/Informe/Imagenes/pid_bode_informe.pdf}
+    \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/pid_bode_informe.pdf}
     \caption{Diagrama de Bode en lazo abierto del controlador PIDF (planta de $2.^\circ$ orden, $\theta^* = 50^\circ$).}
     \label{fig:pid_bode}
 \end{figure}
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=0.88\linewidth]{Proyecto/Informe/Imagenes/pid_paso_informe.pdf}
+    \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/pid_paso_informe.pdf}
     \caption{Respuesta al escalón $0^\circ \to 120^\circ$ y esfuerzo PWM del PIDF discreto ($T_s = 5\,\mathrm{ms}$).}
     \label{fig:pid_paso}
 \end{figure}
@@ -264,14 +264,14 @@ con $e[k] = [r_\theta[k] - \theta[k],\; r_\omega[k] - \dot{\theta}[k]]^T$. En \t
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=0.92\linewidth]{Proyecto/Informe/Imagenes/hinf_singulares_informe.pdf}
+    \includegraphics[width=0.74\linewidth]{Proyecto/Informe/Imagenes/hinf_singulares_informe.pdf}
     \caption{Valores singulares de $S_\theta$, $KS_\theta$, $T_\theta$ y $T_\omega$ frente a las inversas de sus pesos de ponderación.}
     \label{fig:hinf_singulares}
 \end{figure}
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=0.88\linewidth]{Proyecto/Informe/Imagenes/hinf_respuesta_informe.pdf}
+    \includegraphics[width=0.68\linewidth]{Proyecto/Informe/Imagenes/hinf_respuesta_informe.pdf}
     \caption{Simulación no lineal discreta del controlador $\mathcal{H}_\infty$ MIMO ($T_s = 5\,\mathrm{ms}$, AS5600, BMI160 y \textit{anti-windup}).}
     \label{fig:hinf_respuesta}
 \end{figure}
@@ -284,9 +284,9 @@ Tomando el modelo incremental de segundo orden \eqref{eq:ss_2ord}, se define un 
     K_f = -\Bigl(C_{\mathrm{ss}}(A_{\mathrm{ss}} - B_{\mathrm{ss}}K_{\mathrm{LQR}})^{-1} B_{\mathrm{ss}}\Bigr)^{-1} = 69.2121.
 \end{equation}
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqrsimulink.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/lqrsimulink.eps}
     \caption{Modelo implementado en Simulink con controlador LQR} 
     \label{lqrsimulink}
 \end{figure}
@@ -326,21 +326,21 @@ Para la implementación embebida a $T_s = 5\,\mathrm{ms}$, el modelo de referenc
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.84\linewidth]{Proyecto/Informe/Imagenes/lqrmracsimulink.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/lqrmracsimulink.eps}
     \caption{Modelo implementado en Simulink con controlador LQR - MRAC.}
     \label{lqrmracsimulink}
 \end{figure}
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.84\linewidth]{Proyecto/Informe/Imagenes/simu_lqrmrac.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/simu_lqrmrac.eps}
     \caption{Simulación modelo con LQR y LQR - MRAC ante cambio de referencia de $50^\circ$ a $70^\circ$.}
     \label{simu_lqrmrac}
 \end{figure}
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.84\linewidth]{Proyecto/Informe/Imagenes/comparacion_LQR_vs_MRAC_ref50.pdf}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/comparacion_LQR_vs_MRAC_ref50.pdf}
     \caption{Implementación física con LQR y LQR - MRAC (referencia de $50^\circ$).}
     \label{comparacion_LQR_vs_MRAC_ref50}
 \end{figure}
@@ -351,24 +351,19 @@ Partiendo del modelo incremental de segundo orden
 \eqref{eq:ss_2ord}, se define un estado adicional $\xi$ como
 la integral del error entre la referencia angular y la posición
 de la planta:
-
 \begin{equation}\label{eq:lqi_integral}
     \xi(t) = \int_0^t
     \left(\rho(\tau)-C_{\mathrm{ss}}x(\tau)\right)d\tau,
 \end{equation}
-
 donde $C_{\mathrm{ss}} = [1,\;0]$ y
 $\rho(t)=r(t)-\theta^*$.
 
 Derivando \eqref{eq:lqi_integral} respecto al tiempo,
 se obtiene:
-
 \begin{equation}
     \dot{\xi} = \rho-C_{\mathrm{ss}}x.
 \end{equation}
-
 De esta manera, se introduce el vector de estados aumentado:
-
 \begin{equation}\label{eq:lqi_xa}
     x_a =
     \begin{bmatrix}
@@ -382,10 +377,8 @@ De esta manera, se introduce el vector de estados aumentado:
         \xi
     \end{bmatrix}.
 \end{equation}
-
 Agrupando las ecuaciones del modelo incremental y la dinámica
 del integrador, se obtiene:
-
 \begin{equation}\label{eq:lqi_aug_full}
 \begin{aligned}
     \begin{bmatrix}
@@ -414,49 +407,39 @@ del integrador, se obtiene:
     \end{bmatrix}\rho.
 \end{aligned}
 \end{equation}
-
 El modelo aumentado se expresa de forma compacta como:
-
 \begin{equation}\label{eq:lqi_aug}
     \dot{x}_a=A_ax_a+B_a\Delta u+E_a\rho,
 \end{equation}
-
 donde:
-
 \begin{equation}\label{eq:lqi_matrices}
-\begin{aligned}
-    A_a &=
+    A_a =
     \begin{bmatrix}
         A_{\mathrm{ss}} & 0_{2\times1}\\
         -C_{\mathrm{ss}} & 0
-    \end{bmatrix},\\
-    B_a &=
+    \end{bmatrix},\quad
+    B_a =
     \begin{bmatrix}
         B_{\mathrm{ss}}\\
         0
-    \end{bmatrix},
-    \qquad
+    \end{bmatrix},\quad
     E_a =
     \begin{bmatrix}
         0\\
         0\\
         1
     \end{bmatrix}.
-\end{aligned}
 \end{equation}
 
 De manera análoga al diseño LQR, se plantea un índice de
 desempeño cuadrático que penaliza tanto los estados aumentados
 como el esfuerzo de control:
-
 \begin{equation}\label{eq:lqi_cost}
     J_a=\int_0^\infty
     \left(x_a^TQ_ax_a+\Delta u^TR_a\Delta u\right)dt.
 \end{equation}
-
 La matriz de ponderación del sistema aumentado se construye
 a partir de las ponderaciones utilizadas en el diseño LQR:
-
 \begin{equation}
     Q_a=
     \begin{bmatrix}
@@ -466,7 +449,6 @@ a partir de las ponderaciones utilizadas en el diseño LQR:
     =\operatorname{diag}(100,10,q_i),
     \qquad R_a=0.1,
 \end{equation}
-
 donde $q_i>0$ representa la ponderación asociada al estado
 integral. Un incremento de este parámetro aumenta la
 penalización del error acumulado, modificando la dinámica
@@ -474,18 +456,13 @@ de seguimiento y el esfuerzo requerido por el actuador.
 
 La síntesis del regulador aumentado se realiza mediante
 la solución de la ecuación algebraica de Riccati:
-
 \begin{equation}\label{eq:lqi_riccati}
-\begin{aligned}
     A_a^TS_a+S_aA_a
     -S_aB_aR_a^{-1}B_a^TS_a
     +Q_a=0.
-\end{aligned}
 \end{equation}
-
 A partir de la solución estabilizante $S_a$, la ganancia
 óptima del controlador LQI queda definida como:
-
 \begin{equation}\label{eq:lqi_gain}
     K_{\mathrm{LQI}}=R_a^{-1}B_a^TS_a
     =
@@ -493,20 +470,16 @@ A partir de la solución estabilizante $S_a$, la ganancia
         k_{1,0} & k_{2,0} & k_{i,0}
     \end{bmatrix}.
 \end{equation}
-
 Por tanto, la nueva ley de control se expresa como:
-
 \begin{equation}\label{eq:lqi_u}
 \begin{aligned}
     u(t)&=u_0-K_{\mathrm{LQI}}x_a(t)\\
         &=u_0-k_{1,0}x_1-k_{2,0}x_2-k_{i,0}\xi.
 \end{aligned}
 \end{equation}
-
 Para el diseño inicial, utilizando
 $Q_a=\operatorname{diag}(100,10,10)$ y $R_a=0.1$,
 se obtiene:
-
 \begin{equation}
     K_{\mathrm{LQI}}\approx
     \begin{bmatrix}
@@ -514,9 +487,9 @@ se obtiene:
     \end{bmatrix}.
 \end{equation}
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.9\linewidth]
+    \includegraphics[width=0.56\linewidth]
     {Proyecto/Informe/Imagenes/lqisimulink.eps}
     \caption{Modelo implementado en Simulink con
     controlador LQI.}
@@ -526,9 +499,9 @@ se obtiene:
 
 \subsection{Simulación e implementación del LQI-MRAC}
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqimracsimulink.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/lqimracsimulink.eps}
     \caption{Modelo implementado en Simulink con
     controlador LQI - MRAC.} 
     \label{lqimracsimulink}
@@ -541,13 +514,10 @@ el método de Lyapunov. La principal diferencia radica en la
 incorporación del estado integral del error de seguimiento,
 por lo que el modelo de referencia se construye a partir del
 sistema aumentado en lazo cerrado:
-
 \begin{equation}
     \dot{x}_{m,a}=A_{m,a}x_{m,a}+B_{m,a}\rho,
 \end{equation}
-
 donde las matrices del modelo de referencia son:
-
 \begin{equation}
 \begin{aligned}
     A_{m,a}&=A_a-B_aK_{\mathrm{LQI}},\\
@@ -555,12 +525,10 @@ donde las matrices del modelo de referencia son:
     C_{m,a}&=I_3, \qquad D_{m,a}=0_{3\times1}.
 \end{aligned}
 \end{equation}
-
 Resolviendo la ecuación de Lyapunov para el nuevo
 modelo de referencia y siguiendo el procedimiento de adaptación desarrollado
 para el LQR-MRAC, se obtiene la ley de actualización
 de las ganancias del sistema aumentado:
-
 \begin{equation}\label{eq:lqimrac_adaptation}
     \boxed{
     \dot{K}_a=-\Gamma_a x_a e_{m,a}^TP_aB_a
@@ -569,37 +537,37 @@ de las ganancias del sistema aumentado:
 
 Con esta modificación, en simulación (Figura~\ref{simu_lqimrac}) e implementación física (se discretizó de forma similar al LQR-MRAC) se evidenció que la acción integral permite compensar perturbaciones constantes y diferencias entre el valor nominal de equilibrio y el requerido por la planta física (Figura~\ref{Respuesta_LQI_MRACI_50}); adicionalmente se verificó saturación (Figura~\ref{pwm_lqi}) y la evolución de las ganancias de adaptación (Figura~\ref{ganancias} y Figura~\ref{Deriva_ganancias_MRACI}), donde se comprobó que, dado el ruido de medición o perturbaciones, existe deriva en las ganancias puesto que se comportan como un integrador. 
 
-\begin{figure}[h]
+\begin{figure}[htb]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac.eps}
     \caption{Simulación modelo con LQI y LQI - MRAC cambio de referencia de $50^o$ a $70^o$} 
     \label{simu_lqimrac}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htb]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/Respuesta_LQI_MRACI_50.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/Respuesta_LQI_MRACI_50.eps}
     \caption{Implementación física con LQI y LQI - MRAC (referencia de $50^\circ$).} 
     \label{Respuesta_LQI_MRACI_50}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htb]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/pwm_lqi.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/pwm_lqi.eps}
     \caption{Simulación señal de control con LQI y LQI - MRAC cambio de referencia de $50^o$ a $70^o$} 
     \label{pwm_lqi}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htb]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/ganancias.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/ganancias.eps}
     \caption{Simulación ganancias de adaptación con LQI y LQI - MRAC cambio de referencia de $50^o$ a $70^o$ con ruido de medición} 
     \label{ganancias}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htb]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/Deriva_ganancias_MRACI.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/Deriva_ganancias_MRACI.eps}
     \caption{Ganancias de adaptación con LQI y LQI - MRAC con referencia de $50^o$ en implementación física}  
     \label{Deriva_ganancias_MRACI}
 \end{figure}
@@ -617,33 +585,53 @@ puesto que la acción integral por sí sola no resulta
 suficiente para compensar las variaciones en la dinámica
 no lineal de la planta.
 
-\begin{figure}[ht]
+\begin{figure}[htb]
     \centering
-    \includegraphics[width=0.84\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac120.eps}
+    \includegraphics[width=0.56\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac120.eps}
     \caption{Simulación modelo con LQI y LQI - MRAC ante cambio de referencia de $50^\circ$ a $120^\circ$.}
     \label{simu-lqimarac120.eps}
 \end{figure}
 
-\section{Resultados y comparación}
-Para contrastar objetivamente las tres arquitecturas sobre la misma planta no lineal identificada ($\mathrm{RMSE} = 2.34^\circ$, $\tau_{\mathrm{act}} = 0.06\,\mathrm{s}$, cuantización AS5600/PWM y filtro BMI160 a $200\,\mathrm{Hz}$), se evalúan en simulación discreta un escalón $0^\circ \to 120^\circ$ y el protocolo escalonado más allá del equilibrio vertical ($45^\circ \to 65^\circ \to 90^\circ \to 120^\circ$, seguido de rampa hasta $155^\circ$).
+\section{Resultados experimentales y comparación}
+Para contrastar objetivamente las arquitecturas sobre la planta física a $200\,\mathrm{Hz}$, se evaluó la respuesta experimental ante un escalón de referencia de $0^\circ \to 120^\circ$ (superando la región vertical de $90^\circ$) para \textbf{PIDF (1a)}, $\mathcal{H}_\infty$ MIMO, \textbf{MRAC (LQR)} y \textbf{MRACI (LQI)}.
 
-La Figura~\ref{fig:comparacion_ctrl} superpone las respuestas obtenidas, la Tabla~\ref{tab:comparacion_cuant} resume las métricas cuantitativas y la Tabla~\ref{tab:comparacion_cual} sintetiza los compromisos estructurales en el ESP32.
+La Figura~\ref{fig:comparacion_exp} presenta las trayectorias medidas junto con la saturación PWM, el error estacionario y el sobrepico angular; la Tabla~\ref{tab:comparacion_cuant} resume estas métricas experimentales y la Tabla~\ref{tab:comparacion_cual} sintetiza los compromisos estructurales en el ESP32.
+
+\begin{figure*}[!t]
+    \centering
+    \begin{minipage}[t]{0.48\textwidth}\vspace{0pt}\centering
+        \includegraphics[width=\linewidth]{Proyecto/Informe/Imagenes/02_tiempo_establecimiento.eps}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.48\textwidth}\vspace{0pt}\centering
+        \includegraphics[width=\linewidth]{Proyecto/Informe/Imagenes/04_saturacion.eps}
+    \end{minipage}\\[0.25em]
+    \begin{minipage}[t]{0.48\textwidth}\vspace{0pt}\centering
+        \includegraphics[width=\linewidth]{Proyecto/Informe/Imagenes/01_error_estacionario.eps}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.48\textwidth}\vspace{0pt}\centering
+        \includegraphics[width=\linewidth]{Proyecto/Informe/Imagenes/03_sobrepico.eps}
+    \end{minipage}
+    \caption{Comparación experimental en la planta física ante un escalón de referencia de $0^\circ \to 120^\circ$ para PIDF, $\mathcal{H}_\infty$ MIMO, MRAC (LQR) y MRACI (LQI): tiempo de establecimiento y curvas medidas, saturación PWM en los primeros $6.4\,\mathrm{s}$, error estacionario y sobrepico angular.}
+    \label{fig:comparacion_exp}
+\end{figure*}
 
 \begin{table}[!t]
 \centering
-\caption{Comparación cuantitativa de desempeño en simulación no lineal discreta ($200\,\mathrm{Hz}$).}
+\caption{Comparación cuantitativa experimental en planta física (escalón $0^\circ \to 120^\circ$, $200\,\mathrm{Hz}$).}
 \label{tab:comparacion_cuant}
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
-\textbf{Controlador} & \textbf{Ord. / Sens.} & $t_s\,(2\%)$ & $M_p$ & $e_{\mathrm{RMS}}$ & $\Delta u_{\mathrm{RMS}}$ \\
- &  & [s] & [\%] & [$^\circ$] & [\%PWM] \\
+\textbf{Controlador} & \textbf{Ord. / Sens.} & $t_s\,(2\%)$ & $M_p$ & $e_{ss}$ & Sat. ($6.4\,\mathrm{s}$) \\
+ &  & [s] & [\%] & [$^\circ$] & [\%] \\
 \midrule
-PIDF (1a)       & 2 / AS5600       & $2.23$ & $2.28$ & $7.66$ & $1.01$ \\
-$\mathcal{H}_\infty$ MIMO & 7 / AS+BMI160 & $0.59$ & $0.39$ & $5.82$ & $0.96$ \\
-LQI-MRAC        & 6 / AS+BMI160    & $1.96$ & $0.56$ & $8.58$ & $0.42$ \\
+PIDF (1a)                 & 2 / AS5600    & $1.41$ & $0.42$  & $-0.24$ & $5.7$  \\
+$\mathcal{H}_\infty$ MIMO & 7 / AS+BMI160 & $0.60$ & $0.86$  & $+0.05$ & $5.3$  \\
+MRAC (LQR)                & 5 / AS+BMI160 & --     & $0.00^*$ & --     & $62.3$ \\
+MRACI (LQI)               & 6 / AS+BMI160 & $5.68$ & $3.78$  & $+0.14$ & $9.6$  \\
 \bottomrule
+\multicolumn{6}{@{}l@{}}{\scriptsize $^*$Máximo de $104.59^\circ$ sin entrar en la banda de $\pm 2\%$.}
 \end{tabular}
 \end{table}
 
@@ -664,13 +652,6 @@ Costo en ESP32 & Mínimo (4 escalares) & Medio (modal $7\times 7$) & Bajo--medio
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\begin{figure*}[!t]
-    \centering
-    \includegraphics[width=0.92\textwidth]{Proyecto/Informe/Imagenes/comparacion_controladores.pdf}
-    \caption{Comparación superpuesta en simulación no lineal discreta ($45^\circ \to 65^\circ \to 90^\circ \to 120^\circ \to 155^\circ$): posición angular $\theta(t)$ (izquierda) y señal de control $u_{\mathrm{PWM}}(t)$ (derecha).}
-    \label{fig:comparacion_ctrl}
-\end{figure*}
 
 \section{Conclusiones}
 \begin{enumerate}[itemsep=2pt]
