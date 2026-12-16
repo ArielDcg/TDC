@@ -567,7 +567,7 @@ de las ganancias del sistema aumentado:
     }.
 \end{equation}
 
-Con esta modificación, en simulación (Figura~\ref{simu_lqimrac}) e implementación física (se discretizó de forma similar al LQR-MRAC) se evidenció que la acción integral permite compensar perturbaciones constantes y diferencias entre el valor nominal de equilibrio y el requerido por la planta física; adicionalmente se verificó saturación (Figura~\ref{pwm_lqi}) y la evolución de las ganancias de adaptación (Figura~\ref{ganancias}), donde se comprobó que, dado el ruido de medición o perturbaciones, existe deriva en las ganancias puesto que se comportan como un integrador. 
+Con esta modificación, en simulación (Figura~\ref{simu_lqimrac}) e implementación física (se discretizó de forma similar al LQR-MRAC) se evidenció que la acción integral permite compensar perturbaciones constantes y diferencias entre el valor nominal de equilibrio y el requerido por la planta física (Figura~\ref{Respuesta_LQI_MRACI_50}); adicionalmente se verificó saturación (Figura~\ref{pwm_lqi}) y la evolución de las ganancias de adaptación (Figura~\ref{ganancias} y Figura~\ref{Deriva_ganancias_MRACI}), donde se comprobó que, dado el ruido de medición o perturbaciones, existe deriva en las ganancias puesto que se comportan como un integrador. 
 
 \begin{figure}[h]
     \centering
@@ -580,7 +580,7 @@ Con esta modificación, en simulación (Figura~\ref{simu_lqimrac}) e implementac
     \centering
     \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/Respuesta_LQI_MRACI_50.eps}
     \caption{Implementación física con LQI y LQI - MRAC (referencia de $50^\circ$).} 
-    \label{simu_lqimrac}
+    \label{Respuesta_LQI_MRACI_50}
 \end{figure}
 
 \begin{figure}[h]
@@ -601,7 +601,7 @@ Con esta modificación, en simulación (Figura~\ref{simu_lqimrac}) e implementac
     \centering
     \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/Deriva_ganancias_MRACI.eps}
     \caption{Ganancias de adaptación con LQI y LQI - MRAC con referencia de $50^o$ en implementación física}  
-    \label{ganancias}
+    \label{Deriva_ganancias_MRACI}
 \end{figure}
 
 Finalmente,
