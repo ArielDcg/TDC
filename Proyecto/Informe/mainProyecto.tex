@@ -70,7 +70,7 @@ La adquisición y el lazo de control se ejecutan en un microcontrolador ESP32 co
     \item \textbf{Encoder magnético absoluto AS5600 ($12\,\mathrm{bits}$):} mide la posición angular $\theta$ con resolución $\Delta\theta_{\mathrm{LSB}} = 2\pi/4096\,\mathrm{rad}$ ($\approx 0.0879^\circ$) y compensación de cruce por cero para operación continua hasta el tope mecánico.
     \item \textbf{Unidad inercial BMI160:} mide la velocidad angular $\dot{\theta}$ configurada a $200\,\mathrm{Hz}$ con filtro interno OSR4 ($f_c \approx 18.4\,\mathrm{Hz}$), rango de $\pm 1000\,^\circ/\mathrm{s}$ y calibración automática de sesgo al inicio.
 \end{itemize}
-El firmware unifica en una sola arquitectura seleccionable por puerto serie los controladores PIDF, $\mathcal{H}_\infty$ MIMO y MRAC (LQR-MRAC y LQI-MRAC), junto con un generador de trayectorias (escalón, rampa y secuencia repetitiva), conmutación en línea de la adaptación y escala de $\Gamma$ en MRAC, y una rutina de seguridad a $500\,\mathrm{Hz}$ que apaga el actuador si $\theta > 180^\circ$. La Figura~\ref{fig:arquitectura} resume el lazo cerrado implementado.
+La rutina de seguridad a $500\,\mathrm{Hz}$ apaga el actuador si $\theta > 180^\circ$. La Figura~\ref{fig:arquitectura} resume el lazo cerrado implementado.
 
 \begin{figure}[!t]
 \centering
@@ -97,8 +97,6 @@ El firmware unifica en una sola arquitectura seleccionable por puerto serie los 
 \caption{Arquitectura unificada en lazo cerrado sobre el ESP32 ($T_s = 5\,\mathrm{ms}$).}
 \label{fig:arquitectura}
 \end{figure}
-
-% [FIGURA PENDIENTE: fotografia del prototipo fisico y diagrama de cuerpo libre del aeropendulo]
 
 \subsection{Modelo no lineal y parámetros identificados}
 
@@ -212,9 +210,21 @@ En el ESP32 ($T_s = 5\,\mathrm{ms}$), la acción integral usa integración recta
 \end{equation}
 Para prevenir la saturación prolongada del integrador ante escalones grandes, se implementa \textit{anti-windup} por congelamiento condicional (\textit{clamping}): $I[k]$ no se actualiza si el mando tentativo excede $[0, 100]\%$ en el mismo sentido que $e[k]$.
 
-Como sintonización final se adopta el ajuste fino denominado PID~1a: $K_p = 98.0$, $K_i = 150.0$, $K_d = 14.5$ y $N = 150\,\mathrm{rad/s}$ ($\Delta u_{\mathrm{1LSB}} \approx 1.91\%\,\mathrm{PWM}$). Este ajuste parte de la línea base previa ($K_p = 94.008$, $K_i = 188.016$, $K_d = 11.751$) y aumenta el margen de fase en $\theta^* \in [10^\circ, 165^\circ]$ y reduce a la mitad el tiempo de establecimiento en $120^\circ$, sin inestabilizar el lazo en todo el rango evaluado.
+Como sintonización final se adopta el ajuste fino denominado PID~1a: $K_p = 98.0$, $K_i = 150.0$, $K_d = 14.5$ y $N = 150\,\mathrm{rad/s}$ ($\Delta u_{\mathrm{1LSB}} \approx 1.91\%\,\mathrm{PWM}$). Este ajuste parte de la línea base previa ($K_p = 94.008$, $K_i = 188.016$, $K_d = 11.751$), aumenta el margen de fase en $\theta^* \in [10^\circ, 165^\circ]$ y reduce a la mitad el tiempo de establecimiento en $120^\circ$. La Figura~\ref{fig:pid_bode} presenta el diagrama de Bode en $\theta^* = 50^\circ$ sobre la planta de segundo orden ($\mathrm{PM} = 76.5^\circ$, $\mathrm{GM} = \infty$) y la Figura~\ref{fig:pid_paso} la respuesta al escalón $0^\circ \to 120^\circ$ en simulación no lineal discreta.
 
-% [FIGURA PENDIENTE: diagramas de Bode / sensibilidad S(z) multimodelo y respuesta temporal del PIDF]
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=0.88\linewidth]{Proyecto/Informe/Imagenes/pid_bode_informe.pdf}
+    \caption{Diagrama de Bode en lazo abierto del controlador PIDF (planta de $2.^\circ$ orden, $\theta^* = 50^\circ$).}
+    \label{fig:pid_bode}
+\end{figure}
+
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=0.88\linewidth]{Proyecto/Informe/Imagenes/pid_paso_informe.pdf}
+    \caption{Respuesta al escalón $0^\circ \to 120^\circ$ y esfuerzo PWM del PIDF discreto ($T_s = 5\,\mathrm{ms}$).}
+    \label{fig:pid_paso}
+\end{figure}
 
 
 \section{Controlador robusto \texorpdfstring{$\mathcal{H}_\infty$}{H-infinito} MIMO}
@@ -250,10 +260,21 @@ Gracias a los polos limpios de $W_2$ y $W_3$ ($250\text{--}350\,\mathrm{rad/s}$)
     x[k+1] &= A_d x[k] + B_d e[k],
 \end{aligned}
 \end{equation}
-con $e[k] = [r_\theta[k] - \theta[k],\; r_\omega[k] - \dot{\theta}[k]]^T$. En \texttt{Hinf.cpp}, la salida se satura en $[0, 100]\%\,\mathrm{PWM}$ y los modos rápidos $x_{2\dots 7}$ siempre evolucionan, congelando únicamente $x_1$ ante saturación en el mismo sentido que $C_{d,1} x_1$. En simulación discreta realista ($12\,\mathrm{bits}$, BMI160 a $18.4\,\mathrm{Hz}$, PWM $8\,\mathrm{bits}$), este \textit{anti-windup} selectivo reduce el sobreimpulso en $0\to 90^\circ$ de $19.17\%$ a $0.00\%$ ($t_s = 0.83\,\mathrm{s}$) y estabiliza escalones grandes ($0\to 120^\circ$: $t_s = 0.60\,\mathrm{s}$, $\mathrm{OS} = 0.39\%$; $0\to 155^\circ$: $t_s = 1.02\,\mathrm{s}$, $\mathrm{OS} = 2.67\%$) que divergen sin protección.
+con $e[k] = [r_\theta[k] - \theta[k],\; r_\omega[k] - \dot{\theta}[k]]^T$. En \texttt{Hinf.cpp}, la salida se satura en $[0, 100]\%\,\mathrm{PWM}$ y los modos rápidos $x_{2\dots 7}$ siempre evolucionan, congelando únicamente $x_1$ ante saturación en el mismo sentido que $C_{d,1} x_1$. En simulación discreta realista ($12\,\mathrm{bits}$, BMI160 a $18.4\,\mathrm{Hz}$, PWM $8\,\mathrm{bits}$), este \textit{anti-windup} selectivo reduce el sobreimpulso en $0\to 90^\circ$ de $19.17\%$ a $0.00\%$ ($t_s = 0.83\,\mathrm{s}$) y estabiliza escalones grandes ($0\to 120^\circ$: $t_s = 0.60\,\mathrm{s}$, $\mathrm{OS} = 0.39\%$; $0\to 155^\circ$: $t_s = 1.02\,\mathrm{s}$, $\mathrm{OS} = 2.67\%$) que divergen sin protección. La Figura~\ref{fig:hinf_singulares} verifica el cumplimiento de los pesos de diseño y la Figura~\ref{fig:hinf_respuesta} muestra el seguimiento en simulación no lineal discreta hasta $155^\circ$.
 
-% [FIGURA PENDIENTE: valores singulares S_theta, KS, T_theta vs 1/W_i y margenes de L(s)]
-% [FIGURA PENDIENTE: respuesta temporal simulada y experimental del controlador H-infinito]
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=0.92\linewidth]{Proyecto/Informe/Imagenes/hinf_singulares_informe.pdf}
+    \caption{Valores singulares de $S_\theta$, $KS_\theta$, $T_\theta$ y $T_\omega$ frente a las inversas de sus pesos de ponderación.}
+    \label{fig:hinf_singulares}
+\end{figure}
+
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=0.88\linewidth]{Proyecto/Informe/Imagenes/hinf_respuesta_informe.pdf}
+    \caption{Simulación no lineal discreta del controlador $\mathcal{H}_\infty$ MIMO ($T_s = 5\,\mathrm{ms}$, AS5600, BMI160 y \textit{anti-windup}).}
+    \label{fig:hinf_respuesta}
+\end{figure}
 
 \section{Control adaptativo por modelo de referencia (MRAC)}
 
@@ -301,26 +322,26 @@ garantizando $\dot{V} = -e_m^T e_m \le 0$. Como $V(t)$ es decreciente y acotada 
 \subsection{Simulación e implementación}
 Para la implementación embebida a $T_s = 5\,\mathrm{ms}$, el modelo de referencia \eqref{eq:mod_ref} se discretiza exactamente mediante retención de orden cero (ZOH), mientras que las leyes \eqref{eq:mrac_laws} se integran por Euler explícito inicializando en $(K_{\mathrm{LQR}}^T, K_f)$ con tasas base $\Gamma_x = \operatorname{diag}(1000, 300)$ y $\gamma_f = 10^5$ (escalables en línea junto con la desactivación de la adaptación para evaluar el LQR fijo). Ante saturación o ruido del BMI160, se aplica congelamiento en saturación ($u_{\mathrm{raw}} \notin [0, 100]\%$) y proyección paramétrica ($k_1 \in [-50, 200]$, $k_2 \in [0, 80]$, $k_f \in [0, 250]$).
 
- Siguiendo esto, el LQR y LQR - MRAC fueron simulados en \textbf{Matlab/Simulink}, donde se observo que lejos del punto de operación el LQR no puede seguir la referencia, sin embargo el LQR - MRAC si, gracias a la adaptación (Figura \ref{simu_lqrmrac}), por lo que se implemento en la planta física y se encontró que ambos controladores poseen error de estado estacionario en el punto de operación $50^\circ$ (Figura \ref{comparacion_LQR_vs_MRAC_ref50}), el LQR - MRAC menos que el LQR, puesto que existe cierta incertidumbre al obtener los parámetros de la planta real y no existe algún factor que corrija el error de estado estacionario, por tanto para mejorar el desempeño se plante adicionar una acción integral a este error o LQI.       
+ Siguiendo esto, el LQR y LQR-MRAC fueron simulados en \textbf{Matlab/Simulink}, donde se observó que lejos del punto de operación el LQR no puede seguir la referencia, sin embargo el LQR-MRAC sí, gracias a la adaptación (Figura~\ref{simu_lqrmrac}), por lo que se implementó en la planta física y se encontró que ambos controladores poseen error de estado estacionario en el punto de operación $50^\circ$ (Figura~\ref{comparacion_LQR_vs_MRAC_ref50}), el LQR-MRAC menos que el LQR, puesto que existe cierta incertidumbre al obtener los parámetros de la planta real y no existe algún factor que corrija el error de estado estacionario; por tanto, para mejorar el desempeño se plantea adicionar una acción integral a este error o LQI.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/lqimracsimulink.eps}
-    \caption{Modelo implementado en Simulink con controlador LQR - MRAC} 
-    \label{lqimracsimulink}
+    \includegraphics[width=0.84\linewidth]{Proyecto/Informe/Imagenes/lqrmracsimulink.eps}
+    \caption{Modelo implementado en Simulink con controlador LQR - MRAC.}
+    \label{lqrmracsimulink}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/simu_lqrmrac.eps}
-    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $70^o$} 
+    \includegraphics[width=0.84\linewidth]{Proyecto/Informe/Imagenes/simu_lqrmrac.eps}
+    \caption{Simulación modelo con LQR y LQR - MRAC ante cambio de referencia de $50^\circ$ a $70^\circ$.}
     \label{simu_lqrmrac}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/comparacion_LQR_vs_MRAC_ref50.pdf}
-    \caption{Implementación física con LQR y LQR - MRAC con LQR y LQR - MRAC referencia de $50^o$} 
+    \includegraphics[width=0.84\linewidth]{Proyecto/Informe/Imagenes/comparacion_LQR_vs_MRAC_ref50.pdf}
+    \caption{Implementación física con LQR y LQR - MRAC (referencia de $50^\circ$).}
     \label{comparacion_LQR_vs_MRAC_ref50}
 \end{figure}
 
@@ -546,9 +567,7 @@ de las ganancias del sistema aumentado:
     }.
 \end{equation}
 
-Con esta modificación, en simulación (Figura \ref{simu_lqimrac}) e implementación física (se discretizo de forma similar al LQR-MRAC) se evidencio que la acción integral permite compensar
-perturbaciones constantes y diferencias entre el valor
-nominal de equilibrio y el requerido por la planta física, adicionalmente se verifico saturación (Figura \ref{pwm_lqi}) y la evolución de las ganancias de adaptación (Figura \ref{ganancias}), donde se comprobó que dado el ruido de medición o perturbaciones, existe el fenómeno de deriva de las ganancias dado que se comportan como un integrador. 
+Con esta modificación, en simulación (Figura~\ref{simu_lqimrac}) e implementación física (se discretizó de forma similar al LQR-MRAC) se evidenció que la acción integral permite compensar perturbaciones constantes y diferencias entre el valor nominal de equilibrio y el requerido por la planta física; adicionalmente se verificó saturación (Figura~\ref{pwm_lqi}) y la evolución de las ganancias de adaptación (Figura~\ref{ganancias}), donde se comprobó que, dado el ruido de medición o perturbaciones, existe deriva en las ganancias puesto que se comportan como un integrador. 
 
 \begin{figure}[h]
     \centering
@@ -584,21 +603,60 @@ puesto que la acción integral por sí sola no resulta
 suficiente para compensar las variaciones en la dinámica
 no lineal de la planta.
 
-\begin{figure}[h]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.9\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac120.eps}
-    \caption{Simulación modelo con LQR y LQR - MRAC cambio de referencia de $50^o$ a $120^o$} 
+    \includegraphics[width=0.84\linewidth]{Proyecto/Informe/Imagenes/simu-lqimarac120.eps}
+    \caption{Simulación modelo con LQI y LQI - MRAC ante cambio de referencia de $50^\circ$ a $120^\circ$.}
     \label{simu-lqimarac120.eps}
 \end{figure}
 
-\section{Resultados experimentales y comparación}
-Para contrastar objetivamente las tres estrategias sobre la misma planta física, se emplea un protocolo unificado de prueba compuesto por escalones consecutivos de referencia en la región linealizada y más allá del equilibrio vertical ($45^\circ \to 65^\circ \to 90^\circ \to 120^\circ$), seguidos de una rampa hasta $155^\circ$, registrando $\theta_{\mathrm{ref}}$, $\theta$, $\dot{\theta}$ y $u_{\mathrm{PWM}}$ mediante telemetría serie.
+\section{Resultados y comparación}
+Para contrastar objetivamente las tres arquitecturas sobre la misma planta no lineal identificada ($\mathrm{RMSE} = 2.34^\circ$, $\tau_{\mathrm{act}} = 0.06\,\mathrm{s}$, cuantización AS5600/PWM y filtro BMI160 a $200\,\mathrm{Hz}$), se evalúan en simulación discreta un escalón $0^\circ \to 120^\circ$ y el protocolo escalonado más allá del equilibrio vertical ($45^\circ \to 65^\circ \to 90^\circ \to 120^\circ$, seguido de rampa hasta $155^\circ$).
 
-La Tabla~\ref{tab:comparacion_cuant} dispone la matriz de métricas cuantitativas para la evaluación final en banco, y la Tabla~\ref{tab:comparacion_cual} resume los compromisos estructurales observados entre las tres arquitecturas.
+La Figura~\ref{fig:comparacion_ctrl} superpone las respuestas obtenidas, la Tabla~\ref{tab:comparacion_cuant} resume las métricas cuantitativas y la Tabla~\ref{tab:comparacion_cual} sintetiza los compromisos estructurales en el ESP32.
 
+\begin{table}[!t]
+\centering
+\caption{Comparación cuantitativa de desempeño en simulación no lineal discreta ($200\,\mathrm{Hz}$).}
+\label{tab:comparacion_cuant}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Controlador} & \textbf{Ord. / Sens.} & $t_s\,(2\%)$ & $M_p$ & $e_{\mathrm{RMS}}$ & $\Delta u_{\mathrm{RMS}}$ \\
+ &  & [s] & [\%] & [$^\circ$] & [\%PWM] \\
+\midrule
+PIDF (1a)       & 2 / AS5600       & $2.23$ & $2.28$ & $7.66$ & $1.01$ \\
+$\mathcal{H}_\infty$ MIMO & 7 / AS+BMI160 & $0.59$ & $0.39$ & $5.82$ & $0.96$ \\
+LQI-MRAC        & 6 / AS+BMI160    & $1.96$ & $0.56$ & $8.58$ & $0.42$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
+\begin{table}[!t]
+\centering
+\caption{Síntesis comparativa de arquitectura y compromisos en ESP32.}
+\label{tab:comparacion_cual}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Criterio} & \textbf{PIDF (1a)} & $\mathcal{H}_\infty$ \textbf{MIMO} & \textbf{MRAC / LQI} \\
+\midrule
+Sintonización & LGR/Bode (98, 150, 14.5, 150) & Pesos $W_1, W_2, W_3$ en $\theta^*=125^\circ$ & LQR/LQI ($Q, R$) + tasas $\Gamma$ en $\theta^*=50^\circ$ \\
+Sensibilidad a ruido & Moderada (ajustable vía $N$) & Baja (atenuación en $W_2, W_3$) & Depende de $\Gamma$ y BMI160 \\
+Manejo no lineal & Integral + \textit{clamping} & Modo $x_1$ + \textit{clamping} & Adaptación + proyección + \textit{clamping} \\
+Costo en ESP32 & Mínimo (4 escalares) & Medio (modal $7\times 7$) & Bajo--medio (5--6 estados) \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-% [FIGURA PENDIENTE (figure*): comparacion superpuesta de theta(t) y senal PWM u(t) para PIDF, H-inf y MRAC]
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Proyecto/Informe/Imagenes/comparacion_controladores.pdf}
+    \caption{Comparación superpuesta en simulación no lineal discreta ($45^\circ \to 65^\circ \to 90^\circ \to 120^\circ \to 155^\circ$): posición angular $\theta(t)$ (izquierda) y señal de control $u_{\mathrm{PWM}}(t)$ (derecha).}
+    \label{fig:comparacion_ctrl}
+\end{figure*}
 
 \section{Conclusiones}
 \begin{enumerate}[itemsep=2pt]
